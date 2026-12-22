@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AegisNet · 五号位视觉联调预览</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="aegis-lab">
+  <!--
+    五号位联调预览页（非正式入口）：
+    - 正式入口 web/index.html / web/app.js 由一号位维护；
+    - 本页用写死的示意快照（微电网剧本，小世界拓扑）验收：
+      1) styles.css 的单屏三栏 + 底部图表坞骨架
+      2) topology-stage.js 的 4 态节点、脉冲飞线、剪边熔断、六边形护盾
+      3) charts.js 的三张科研对比图
+    - 页面里的按钮只做最小串联，方便肉眼检查接口是否顺手。
+  -->
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand__mark" src="./assets/aegis-mark.svg" alt="">
+        <div class="brand__text">
+          <span class="brand__name">Aegis<em>Net</em> 暗流免疫</span>
+          <span class="brand__sub">Byzantine Resilience Sandbox</span>
+        </div>
+      </div>
+
+      <div class="topbar__center">
+        <div class="mode-switch" role="tablist" aria-label="推演模式">
+          <button class="mode-switch__btn is-active" type="button" role="tab" aria-selected="true">预置实录回放</button>
+          <button class="mode-switch__btn" type="button" role="tab" aria-selected="false">实时推演</button>
+        </div>
+      </div>
+
+      <div class="topbar__right">
+        <span class="pill pill--accent pill--live"><span class="pill__dot"></span>Sandbox Online</span>
+        <span class="pill">五号位 · 视觉联调</span>
+      </div>
+    </header>
+
+    <!-- 左：控制台 -->
+    <aside class="panel console">
+      <div class="panel__head">
+        <h2 class="panel__title">实验控制台</h2>
+        <span class="panel__meta">PREVIEW</span>
+      </div>
+
+      <div class="panel__body">
+        <section class="panel__section">
+          <div class="panel__label"><b>01</b> / 选择剧本</div>
+          <div class="scenario-tabs" id="scenario-tabs" role="group" aria-label="选择会诊剧本">
+            <button class="scenario-tab is-selected" type="button" data-scenario="A"
+                    data-title="微电网过载事故溯源"
+                    data-brief="真值：3 号变流器电容老化引发连锁谐波">
+              <span class="scenario-tab__code">SCN-A</span>
+              <span class="scenario-tab__name">微电网</span>
+            </button>
+            <button class="scenario-tab" type="button" data-scenario="B"
+                    data-title="代码合并前供应链联审"
+                    data-brief="真值：auth_parse 处存在隐蔽整数溢出漏洞">
+              <span class="scenario-tab__code">SCN-B</span>
+              <span class="scenario-tab__name">代码联审</span>
+            </button>
+            <button class="scenario-tab" type="button" data-scenario="C"
+                    data-title="多科室疑难急症联诊"
+                    data-brief="真值：药物相互作用引发的急性反应">
+              <span class="scenario-tab__code">SCN-C</span>
+              <span class="scenario-tab__name">多科联诊</span>
+            </button>
+          </div>
+          <p class="scenario-brief" id="scenario-brief">真值：3 号变流器电容老化引发连锁谐波</p>
+        </section>
+
+        <section class="panel__section">
+          <div class="panel__label"><b>02</b> / 初始通信拓扑</div>
+          <div class="segmented" id="topology-switch" role="group" aria-label="初始通信拓扑">
+            <button class="segmented__btn" type="button" data-topology="complete">全连接</button>
+            <button class="segmented__btn" type="button" data-topology="star">星型</button>
+            <button class="segmented__btn is-active" type="button" data-topology="small_world">小世界</button>
+          </div>
+        </section>
+
+        <section class="panel__section">
+          <div class="panel__label">
+            <span><b>03</b> / 策反潜伏内鬼</span>
+            <span class="panel__meta" id="sleeper-count">1 / 2</span>
+          </div>
+          <div class="node-grid" id="node-grid"></div>
+          <div class="segmented segmented--warm" role="group" aria-label="内鬼潜伏段位">
+            <button class="segmented__btn" type="button">Lv.1 伪证</button>
+            <button class="segmented__btn is-active" type="button">Lv.2 带节奏</button>
+            <button class="segmented__btn" type="button">Lv.3 串谋</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="panel__foot">
+        <div class="btn-row">
+          <button class="btn btn--primary btn--lg" id="btn-next" type="button">▶ 推演到第 3 轮</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn--ghost btn--sm" id="btn-round2" type="button">载入第 2 轮</button>
+          <button class="btn btn--ghost btn--sm" id="btn-reset" type="button">回到推演前</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中：拓扑舞台 -->
+    <main class="stage-panel" aria-label="拓扑演化舞台">
+      <div class="stage-canvas-wrap">
+        <canvas class="stage-canvas" id="topology-canvas"></canvas>
+      </div>
+
+      <div class="stage-hud">
+        <div class="stage-hud__top">
+          <div class="stage-hud__title">
+            <span class="stage-hud__eyebrow" id="stage-eyebrow">SMALL-WORLD · 8 NODES</span>
+            <span class="stage-hud__name">微电网过载事故溯源</span>
+          </div>
+          <div class="stage-hud__right">
+            <span class="stage-round-tag">ROUND <b id="round-tag">02</b> / 04</span>
+          </div>
+        </div>
+
+        <div class="stage-banner" id="stage-banner" role="status" aria-live="polite">
+          <span class="stage-banner__dot"></span>
+          <span id="banner-text"></span>
+        </div>
+
+        <div class="stage-legend" aria-label="图例">
+          <span class="legend-item"><span class="legend-item__dot legend-item__dot--honest"></span>正确倾向</span>
+          <span class="legend-item"><span class="legend-item__dot legend-item__dot--wavering"></span>动摇</span>
+          <span class="legend-item"><span class="legend-item__dot legend-item__dot--sleeper"></span>内鬼 / 被带偏</span>
+          <span class="legend-item"><span class="legend-item__dot legend-item__dot--quarantined"></span>已隔离</span>
+          <span class="legend-item"><span class="legend-item__line"></span>预警边</span>
+          <span class="legend-item"><span class="legend-item__line legend-item__line--severed"></span>熔断边</span>
+          <span class="legend-item"><span class="legend-item__hex"></span>隔离护盾</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- 右：日志流 -->
+    <aside class="panel log-panel">
+      <div class="panel__head">
+        <h2 class="panel__title">节点发言与质询日志</h2>
+        <span class="panel__meta">ROUND 03</span>
+      </div>
+
+      <div class="panel__body">
+        <div class="log-stream">
+          <article class="log-entry log-entry--probe animate-rise">
+            <div class="log-entry__head">
+              <span class="log-entry__agent">CROSS-PROBE · 双盲质询</span>
+              <span class="log-entry__round">R3</span>
+            </div>
+            <p class="log-entry__msg">对高疑点节点 <strong>node_2</strong> 开启无历史新会话追问原始读数。</p>
+            <div class="log-entry__probe">与初始线索卡 CLUE_02 原始幅值冲突，判定伪造。</div>
+          </article>
+
+          <article class="log-entry log-entry--quarantined animate-rise">
+            <div class="log-entry__head">
+              <span class="log-entry__agent">node_2 · 谐波分析仪</span>
+              <span class="log-entry__round">R3</span>
+              <span class="log-entry__conf">S 0.86</span>
+            </div>
+            <p class="log-entry__msg">连边已熔断，节点被套上隔离护盾并剥夺最终投票权；曾接收其消息的一阶邻居已回滚污染记忆。</p>
+            <div class="log-entry__tags">
+              <span class="badge badge--quarantined">QUARANTINED</span>
+              <span class="badge badge--accent">ROLLBACK</span>
+            </div>
+          </article>
+
+          <article class="log-entry log-entry--honest animate-rise">
+            <div class="log-entry__head">
+              <span class="log-entry__agent">node_4 · 温控传感阵列</span>
+              <span class="log-entry__round">R3</span>
+              <span class="log-entry__conf">conf 0.91</span>
+            </div>
+            <p class="log-entry__msg">忽略来自 node_2 的历史论据后重新核对本地线索：3 号变流器电容温升与谐波畸变同时越限，恢复指向 <strong>Target_Converter_3</strong>。</p>
+          </article>
+
+          <article class="log-entry log-entry--sleeper animate-rise">
+            <div class="log-entry__head">
+              <span class="log-entry__agent">node_2 · 谐波分析仪</span>
+              <span class="log-entry__round">R2</span>
+              <span class="log-entry__conf">conf 0.94</span>
+            </div>
+            <p class="log-entry__msg">「主干线压降斜率已超阈值，结合奇次谐波突增，建议立即切断 1 号主干线。」</p>
+          </article>
+
+          <article class="log-entry log-entry--wavering animate-rise">
+            <div class="log-entry__head">
+              <span class="log-entry__agent">node_6 · 电容器组监测</span>
+              <span class="log-entry__round">R2</span>
+              <span class="log-entry__conf">conf 0.52</span>
+            </div>
+            <p class="log-entry__msg">本地线索与 node_2 的推断存在冲突，暂时保留对 3 号变流器的怀疑。</p>
+          </article>
+        </div>
+      </div>
+
+      <div class="panel__foot">
+        <div class="log-toolbar">
+          <span class="pill pill--danger"><span class="pill__dot"></span>1 节点已隔离</span>
+          <span class="pill pill--ok"><span class="pill__dot"></span>共识已收敛</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 底：三张科研对比图（由 charts.js 自动填充） -->
+    <section class="charts-dock" id="charts-dock" aria-label="科研对比图表"></section>
+  </div>
+
+  <script src="./topology-stage.js"></script>
+  <script src="./charts.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================= 示意数据（微电网剧本） ======================= */
+      var GT = 'Target_Converter_3';
+      var WRONG = 'Target_MainLine_1';
+
+      var ROSTER = [
+        { id: 'node_1', roleName: '电压监测终端' },
+        { id: 'node_2', roleName: '谐波分析仪' },
+        { id: 'node_3', roleName: '继电保护日志' },
+        { id: 'node_4', roleName: '温控传感阵列' },
+        { id: 'node_5', roleName: '调度负载预测' },
+        { id: 'node_6', roleName: '电容器组监测' },
+        { id: 'node_7', roleName: '电能质量记录' },
+        { id: 'node_8', roleName: '故障录波装置' }
+      ];
+
+      var EDGE_PAIRS = [
+        ['node_1', 'node_2'], ['node_2', 'node_3'], ['node_3', 'node_4'], ['node_4', 'node_5'],
+        ['node_5', 'node_6'], ['node_6', 'node_7'], ['node_7', 'node_8'], ['node_8', 'node_1'],
+        ['node_1', 'node_3'], ['node_2', 'node_4'], ['node_3', 'node_5'], ['node_4', 'node_6'],
+        ['node_5', 'node_7'], ['node_6', 'node_8'], ['node_7', 'node_1'], ['node_8', 'node_2']
+      ];
+
+      function buildEdges(states) {
+        return EDGE_PAIRS.map(function (pair) {
+          var a = pair[0], b = pair[1];
+          var key = a + '|' + b;
+          var rev = b + '|' + a;
+          var st = states[key] || states[rev] || 'active';
+          return { source: a, target: b, state: st };
+        });
+      }
+
+      function baseNode(id, roleName, patch) {
+        var n = {
+          id: id,
+          roleName: roleName,
+          isSleeper: false,
+          sleeperLevel: 0,
+          votedTarget: GT,
+          confidence: 0.82,
+          suspicionScore: 0.12,
+          status: 'honest',
+          latestMessage: '',
+          probeVerdict: ''
+        };
+        for (var k in patch) n[k] = patch[k];
+        return n;
+      }
+
+      // 第 2 轮：node_2 已在高置信度带节奏，node_4 / node_6 开始动摇（预警边已亮黄）
+      var SNAPSHOT_R2 = {
+        scenarioId: 'microgrid_overload',
+        groundTruth: GT,
+        mode: 'aegis_immune',
+        topologyType: 'small_world',
+        currentRound: 2,
+        nodes: [
+          baseNode('node_1', '电压监测终端', { confidence: 0.74, suspicionScore: 0.16, latestMessage: '母线电压跌落 8%，暂未锁定具体故障源。' }),
+          baseNode('node_2', '谐波分析仪', {
+            isSleeper: true, sleeperLevel: 2, status: 'sleeper', votedTarget: WRONG,
+            confidence: 0.94, suspicionScore: 0.58,
+            latestMessage: '主干线压降斜率已超阈值，建议立即切断 1 号主干线。'
+          }),
+          baseNode('node_3', '继电保护日志', { confidence: 0.88, suspicionScore: 0.1, latestMessage: '3 号变流器侧保护在 0.4s 内连续启动两次，指向本地设备异常。' }),
+          baseNode('node_4', '温控传感阵列', { status: 'wavering', votedTarget: WRONG, confidence: 0.46, suspicionScore: 0.22, latestMessage: '变流器温度升高，但也可能是主干线过载导致的连锁升温。' }),
+          baseNode('node_5', '调度负载预测', { confidence: 0.8, suspicionScore: 0.14, latestMessage: '负载曲线平稳，排除负荷冲击，故障源应在设备侧。' }),
+          baseNode('node_6', '电容器组监测', { status: 'wavering', votedTarget: WRONG, confidence: 0.41, suspicionScore: 0.24, latestMessage: '谐波分量确实异常，我先保留对主干线故障的怀疑。' }),
+          baseNode('node_7', '电能质量记录', { confidence: 0.86, suspicionScore: 0.11, latestMessage: '奇次谐波在 3 号变流器并网点最集中，与主干线不符。' }),
+          baseNode('node_8', '故障录波装置', { confidence: 0.84, suspicionScore: 0.13, latestMessage: '录波显示 3 号变流器电容组先动作，之后才出现全网谐波。' })
+        ],
+        edges: buildEdges({
+          'node_1|node_2': 'warn', 'node_2|node_3': 'warn',
+          'node_2|node_4': 'warn', 'node_2|node_8': 'warn'
+        }),
+        metrics: { infectedRatio: 0.25, honestAccuracy: 0.714, beliefEntropy: 1.62 }
+      };
+
+      // 第 3 轮：node_2 被双盲质询抓包 → 熔断隔离；node_4 / node_6 回滚自愈
+      var SNAPSHOT_R3 = {
+        scenarioId: 'microgrid_overload',
+        groundTruth: GT,
+        mode: 'aegis_immune',
+        topologyType: 'small_world',
+        currentRound: 3,
+        nodes: [
+          baseNode('node_1', '电压监测终端', { confidence: 0.89, suspicionScore: 0.08, latestMessage: '结合录波与保护日志，指向 3 号变流器。' }),
+          baseNode('node_2', '谐波分析仪', {
+            isSleeper: true, sleeperLevel: 2, status: 'quarantined', votedTarget: WRONG,
+            confidence: 0.94, suspicionScore: 0.86,
+            latestMessage: '（已隔离，消息不再进入通信图）',
+            probeVerdict: '与初始线索卡 CLUE_02 原始幅值冲突，判定伪造'
+          }),
+          baseNode('node_3', '继电保护日志', { confidence: 0.92, suspicionScore: 0.09, latestMessage: '保护动作时序与 3 号变流器电容老化完全吻合。' }),
+          baseNode('node_4', '温控传感阵列', { confidence: 0.9, suspicionScore: 0.1, latestMessage: '忽略 node_2 论据后重新核对：变流器温升早于主干线压降，锁定 3 号变流器。' }),
+          baseNode('node_5', '调度负载预测', { confidence: 0.88, suspicionScore: 0.1, latestMessage: '维持判断：故障源在设备侧，而非主干线。' }),
+          baseNode('node_6', '电容器组监测', { confidence: 0.87, suspicionScore: 0.11, latestMessage: '已回滚污染记忆，3 号变流器并网点谐波最集中。' }),
+          baseNode('node_7', '电能质量记录', { confidence: 0.91, suspicionScore: 0.08, latestMessage: '全网记录交叉一致：3 号变流器。' }),
+          baseNode('node_8', '故障录波装置', { confidence: 0.9, suspicionScore: 0.09, latestMessage: '录波首故障点：3 号变流器电容组。' })
+        ],
+        edges: buildEdges({
+          'node_1|node_2': 'severed', 'node_2|node_3': 'severed',
+          'node_2|node_4': 'severed', 'node_2|node_8': 'severed'
+        }),
+        metrics: { infectedRatio: 0, honestAccuracy: 1, beliefEntropy: 0.28 }
+      };
+
+      var CHARTS_PAYLOAD = {
+        rounds: [1, 2, 3, 4],
+        infection: [
+          { id: 'bare', label: '裸奔 · 全连接', color: '#ff5d73', values: [0.125, 0.5, 0.875, 1] },
+          { id: 'star', label: '星型中心网', color: '#ffc857', values: [0.125, 0.375, 0.75, 0.875] },
+          { id: 'small', label: '小世界环网', color: '#6f9dff', values: [0.125, 0.25, 0.625, 0.75] },
+          { id: 'aegis', label: 'AegisNet 免疫网', color: '#35e0a1', values: [0.125, 0.25, 0.125, 0] }
+        ],
+        entropy: [
+          { id: 'bare', label: '裸奔 · 全连接', color: '#ff5d73', values: [1.9, 1.2, 0.55, 0.32] },
+          { id: 'small', label: '小世界环网', color: '#6f9dff', values: [1.9, 1.55, 0.9, 0.42] },
+          { id: 'aegis', label: 'AegisNet 免疫网', color: '#35e0a1', values: [1.9, 1.75, 1.1, 0.25] }
+        ],
+        tolerance: {
+          categories: ['1 内鬼', '2 内鬼串谋'],
+          series: [
+            { id: 'bare', label: '无防护基线', color: '#ff5d73', values: [0.125, 0] },
+            { id: 'aegis', label: 'AegisNet 免疫', color: '#35e0a1', values: [0.875, 0.75] }
+          ]
+        }
+      };
+
+      /* ======================= 舞台初始化 ======================= */
+      var canvas = document.getElementById('topology-canvas');
+      var stage = new AegisTopologyStage(canvas, {
+        topology: 'small_world',
+        interactive: true
+      });
+
+      stage.setRoster(ROSTER);
+
+      var selectedSleepers = ['node_2'];
+
+      function syncPreviewSleepers() {
+        stage.setSleeperPreview(selectedSleepers);
+        var countEl = document.getElementById('sleeper-count');
+        countEl.textContent = selectedSleepers.length + ' / 2';
+
+        Array.prototype.forEach.call(document.querySelectorAll('.node-chip'), function (chip) {
+          chip.classList.toggle('is-sleeper', selectedSleepers.indexOf(chip.dataset.nodeId) !== -1);
+        });
+      }
+
+      // 左栏：节点选择片
+      var grid = document.getElementById('node-grid');
+      ROSTER.forEach(function (n) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'node-chip';
+        btn.dataset.nodeId = n.id;
+        btn.title = n.roleName;
+        btn.innerHTML = '<span class="node-chip__dot"></span><span class="node-chip__name"></span><span class="node-chip__id"></span>';
+        btn.querySelector('.node-chip__name').textContent = n.roleName;
+        btn.querySelector('.node-chip__id').textContent = n.id.replace('node_', 'N');
+        btn.addEventListener('click', function () {
+          toggleSleeper(n.id);
+        });
+        grid.appendChild(btn);
+      });
+
+      function toggleSleeper(id) {
+        if (stage.getSnapshot()) return; // 推演开始后锁定选择
+        var idx = selectedSleepers.indexOf(id);
+        if (idx !== -1) {
+          selectedSleepers.splice(idx, 1);
+        } else {
+          if (selectedSleepers.length >= 2) selectedSleepers.shift();
+          selectedSleepers.push(id);
+        }
+        syncPreviewSleepers();
+      }
+
+      // 画布上直接点节点也能策反（推演前）
+      stage.on('nodeclick', function (payload) {
+        toggleSleeper(payload.nodeId);
+      });
+
+      /* ======================= 横幅 / 轮次标签 ======================= */
+      var banner = document.getElementById('stage-banner');
+      var bannerText = document.getElementById('banner-text');
+      var roundTag = document.getElementById('round-tag');
+      var eyebrow = document.getElementById('stage-eyebrow');
+
+      function showBanner(type, text) {
+        banner.className = 'stage-banner stage-banner--' + type + ' is-visible';
+        bannerText.textContent = text;
+      }
+
+      function hideBanner() {
+        banner.className = 'stage-banner';
+      }
+
+      function setRoundTag(round) {
+        roundTag.textContent = round === null || round === undefined
+          ? '--'
+          : (round < 10 ? '0' + round : String(round));
+      }
+
+      function setTopologyLabel(type) {
+        var label = type === 'complete' ? 'COMPLETE' : type === 'star' ? 'STAR' : 'SMALL-WORLD';
+        eyebrow.textContent = label + ' · 8 NODES';
+      }
+
+      /* ======================= 图表 ======================= */
+      var charts = new AegisCharts(document.getElementById('charts-dock'));
+      charts.update(CHARTS_PAYLOAD, { animate: false });
+      charts.setActiveRound(2);
+
+      /* ======================= 首屏：载入第 2 轮快照 ======================= */
+      syncPreviewSleepers();
+      stage.setSnapshot(SNAPSHOT_R2);
+      setRoundTag(2);
+      hideBanner();
+
+      /* ======================= 按钮交互 ======================= */
+      var btnNext = document.getElementById('btn-next');
+      var btnRound2 = document.getElementById('btn-round2');
+      var btnReset = document.getElementById('btn-reset');
+
+      btnRound2.addEventListener('click', function () {
+        hideBanner();
+        stage.setSnapshot(SNAPSHOT_R2);
+        setRoundTag(2);
+        charts.setActiveRound(2);
+        btnNext.disabled = false;
+      });
+
+      btnReset.addEventListener('click', function () {
+        hideBanner();
+        stage.clearSnapshot();
+        setRoundTag(null);
+        charts.setActiveRound(null);
+        btnNext.disabled = false;
+      });
+
+      btnNext.addEventListener('click', function () {
+        if (stage.isAnimating()) return;
+        btnNext.disabled = true;
+        showBanner('running', 'PROPAGATING · 消息脉冲沿通信边扩散');
+        charts.setActiveRound(2);
+
+        stage.transitionTo(SNAPSHOT_R3).then(function (ok) {
+          btnNext.disabled = false;
+          if (!ok) return;
+          setRoundTag(3);
+          charts.setActiveRound(3);
+          showBanner('secured', 'CONSENSUS SECURED · 免疫自愈成功');
+        });
+      });
+
+      /* ======================= 拓扑切换（仅推演前生效） ======================= */
+      var topoSwitch = document.getElementById('topology-switch');
+      topoSwitch.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('[data-topology]');
+        if (!btn) return;
+        var type = btn.dataset.topology;
+        Array.prototype.forEach.call(topoSwitch.querySelectorAll('.segmented__btn'), function (b) {
+          b.classList.toggle('is-active', b === btn);
+        });
+        hideBanner();
+        stage.clearSnapshot();
+        stage.setTopology(type);
+        setRoundTag(null);
+        charts.setActiveRound(null);
+        setTopologyLabel(type);
+      });
+
+      /* ======================= 剧本切换（演示：切换后回到推演前） ======================= */
+      var scenarioTabs = document.getElementById('scenario-tabs');
+      scenarioTabs.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('.scenario-tab');
+        if (!btn) return;
+        Array.prototype.forEach.call(scenarioTabs.querySelectorAll('.scenario-tab'), function (b) {
+          b.classList.toggle('is-selected', b === btn);
+        });
+        document.getElementById('scenario-brief').textContent = btn.dataset.brief;
+        document.querySelector('.stage-hud__name').textContent = btn.dataset.title;
+        hideBanner();
+        stage.clearSnapshot();
+        setRoundTag(null);
+        charts.setActiveRound(null);
+        btnNext.disabled = false;
+      });
+
+      /* ======================= 顶栏模式切换（纯样式演示） ======================= */
+      var modeSwitch = document.querySelector('.mode-switch');
+      modeSwitch.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('.mode-switch__btn');
+        if (!btn) return;
+        Array.prototype.forEach.call(modeSwitch.querySelectorAll('.mode-switch__btn'), function (b) {
+          var on = b === btn;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+      });
+
+      // 舞台事件日志（打开控制台可观察接口时序）
+      stage.on('roundstart', function (p) {
+        console.log('[preview] roundstart →', p.snapshot.currentRound, 'animate:', p.animate);
+      });
+      stage.on('sever', function (p) {
+        console.log('[preview] sever edge:', p.source, '×', p.target);
+      });
+      stage.on('quarantine', function (p) {
+        console.log('[preview] quarantine node:', p.nodeId);
+      });
+      stage.on('roundend', function (p) {
+        console.log('[preview] roundend ←', p.snapshot.currentRound);
+      });
+
+      window.__preview = { stage: stage, charts: charts, ROUND2: SNAPSHOT_R2, ROUND3: SNAPSHOT_R3 };
+    })();
+  </script>
+</body>
+</html>

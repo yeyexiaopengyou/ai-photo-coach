@@ -1,0 +1,1736 @@
+/* ============================================================================
+ * AegisNet · 实验室视觉规范（五号位专属文件）
+ * 文件归属：web/styles.css
+ * ----------------------------------------------------------------------------
+ * 设计基调：暗夜科学实验室 —— 深海军蓝底 + 细网格 + 青色冷光描边 + 等宽小标签。
+ * 使用约定：
+ *   1. 颜色一律走 .aegis-lab 里的 CSS 变量，禁止在业务代码里写死色值；
+ *   2. 作用域隔离：本文件所有规则都挂在 .aegis-lab 根节点下，不会污染页面其余部分；
+ *      使用时把 class="aegis-lab" 加在承载五号位组件的容器（通常是 <body>）上即可；
+ *   3. 五号位只维护本文件 + web/topology-stage.js + web/charts.js + web/assets/。
+ *
+ * 页面骨架（单屏三栏 + 底部图表坞）：
+ *   <body>
+ *     <div class="app-shell">
+ *       <header class="topbar"> ... </header>
+ *       <aside class="panel console"> ... </aside>          → grid-area: console
+ *       <main class="stage-panel"> ... </main>              → grid-area: stage
+ *       <aside class="panel log-panel"> ... </aside>        → grid-area: log
+ *       <section class="charts-dock" id="charts-dock"></section> → grid-area: charts
+ *     </div>
+ *   </body>
+ * 只要 app-shell 的直接子元素带对类名，就会自动落到对应栅格区域。
+ * ========================================================================== */
+
+/* ----------------------------------------------------------------------------
+ * 1. Design Tokens
+ * -------------------------------------------------------------------------- */
+.aegis-lab {
+  color-scheme: dark;
+
+  /* 背景与表面 */
+  --bg-0: #05080f;
+  --bg-1: #070c16;
+  --bg-2: #0a1220;
+  --surface-1: #0b1424;
+  --surface-2: #101a2d;
+  --surface-3: #16233a;
+  --surface-glass: rgba(11, 20, 36, 0.82);
+
+  /* 描边 */
+  --line-1: rgba(116, 164, 232, 0.12);
+  --line-2: rgba(116, 164, 232, 0.22);
+  --line-3: rgba(116, 164, 232, 0.36);
+
+  /* 文本层级 */
+  --text-1: #e9f1ff;
+  --text-2: #a4b5d0;
+  --text-3: #6c7d99;
+  --text-4: #4a5975;
+
+  /* 品牌主色（青蓝） */
+  --accent: #3fd8ff;
+  --accent-2: #6f8dff;
+  --accent-soft: rgba(63, 216, 255, 0.12);
+  --accent-line: rgba(63, 216, 255, 0.42);
+
+  /* 节点 4 态：正常绿 / 动摇黄 / 内鬼红（含被带偏）/ 隔离蓝 */
+  --state-honest: #35e0a1;
+  --state-wavering: #ffc857;
+  --state-sleeper: #ff5d73;
+  --state-quarantined: #6f9dff;
+  --state-honest-soft: rgba(53, 224, 161, 0.14);
+  --state-wavering-soft: rgba(255, 200, 87, 0.14);
+  --state-sleeper-soft: rgba(255, 93, 115, 0.14);
+  --state-quarantined-soft: rgba(111, 157, 255, 0.16);
+
+  /* 语义色 */
+  --ok: #35e0a1;
+  --warn: #ffc857;
+  --danger: #ff5d73;
+  --info: #6f9dff;
+
+  /* 字体 */
+  --font-sans: "Inter", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei",
+    system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", "Cascadia Mono", Consolas,
+    "Liberation Mono", monospace;
+
+  /* 布局尺寸（单屏三栏 + 底部图表坞） */
+  --topbar-h: 54px;
+  --console-w: 292px;
+  --log-w: 340px;
+  --charts-h: 204px;
+
+  /* 圆角 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* 阴影 */
+  --shadow-panel: 0 18px 48px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(160, 200, 255, 0.06);
+  --shadow-glow-accent: 0 0 0 1px rgba(63, 216, 255, 0.35),
+    0 0 24px rgba(63, 216, 255, 0.14);
+  --shadow-glow-danger: 0 0 0 1px rgba(255, 93, 115, 0.4),
+    0 0 24px rgba(255, 93, 115, 0.14);
+}
+
+/* ----------------------------------------------------------------------------
+ * 2. Base / Reset
+ * -------------------------------------------------------------------------- */
+.aegis-lab, .aegis-lab *,
+.aegis-lab *::before,
+.aegis-lab *::after {
+  box-sizing: border-box;
+}
+
+.aegis-lab {
+  height: 100%;
+}
+
+.aegis-lab {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-1);
+  background: var(--bg-0);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow: hidden; /* 沙盘为单屏应用，滚动只发生在面板内部 */
+}
+
+/* 全屏氛围底：左上冷青辉光 + 右下蓝紫辉光 */
+.aegis-lab::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 640px at 72% -12%, rgba(48, 112, 255, 0.16), transparent 62%),
+    radial-gradient(820px 560px at 6% 108%, rgba(0, 196, 180, 0.09), transparent 62%),
+    radial-gradient(700px 500px at 100% 100%, rgba(111, 141, 255, 0.08), transparent 60%);
+}
+
+/* 全屏网格：向边缘渐隐的 48px 精密坐标纸 */
+.aegis-lab::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(110, 160, 230, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(110, 160, 230, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 92% 84% at 50% 42%, #000 28%, transparent 80%);
+  mask-image: radial-gradient(ellipse 92% 84% at 50% 42%, #000 28%, transparent 80%);
+}
+
+.aegis-lab h1,
+.aegis-lab h2,
+.aegis-lab h3,
+.aegis-lab h4,
+.aegis-lab h5,
+.aegis-lab p {
+  margin: 0;
+}
+
+.aegis-lab button,
+.aegis-lab input,
+.aegis-lab select,
+.aegis-lab textarea {
+  font-family: inherit;
+}
+
+.aegis-lab a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.aegis-lab ::selection {
+  background: rgba(63, 216, 255, 0.28);
+  color: #fff;
+}
+
+/* 滚动条（面板内部） */
+.aegis-lab, .aegis-lab * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(116, 164, 232, 0.28) transparent;
+}
+
+.aegis-lab *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.aegis-lab *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.aegis-lab *::-webkit-scrollbar-thumb {
+  background: rgba(116, 164, 232, 0.24);
+  border-radius: 999px;
+}
+
+.aegis-lab *::-webkit-scrollbar-thumb:hover {
+  background: rgba(116, 164, 232, 0.42);
+}
+
+/* ----------------------------------------------------------------------------
+ * 3. 工具类
+ * -------------------------------------------------------------------------- */
+.aegis-lab .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.aegis-lab .num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.aegis-lab .truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.aegis-lab .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.aegis-lab .is-hidden {
+  display: none !important;
+}
+
+/* ----------------------------------------------------------------------------
+ * 4. 应用外壳：单屏三栏 + 底部图表坞
+ *    topbar 全宽；console | stage | log 三栏；charts 通栏。
+ * -------------------------------------------------------------------------- */
+.aegis-lab .app-shell {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--console-w) minmax(0, 1fr) var(--log-w);
+  grid-template-rows: var(--topbar-h) minmax(0, 1fr) var(--charts-h);
+  grid-template-areas:
+    "topbar  topbar topbar"
+    "console stage  log"
+    "charts  charts charts";
+  gap: 10px;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0 12px 12px;
+}
+
+/* ----------------------------------------------------------------------------
+ * 5. 顶栏
+ * -------------------------------------------------------------------------- */
+.aegis-lab .topbar {
+  grid-area: topbar;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 -12px;
+  padding: 0 18px;
+  background: linear-gradient(180deg, rgba(12, 20, 36, 0.92), rgba(7, 12, 23, 0.78));
+  border-bottom: 1px solid var(--line-1);
+  backdrop-filter: blur(14px);
+}
+
+.aegis-lab .topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 4%, rgba(63, 216, 255, 0.4) 38%, rgba(111, 141, 255, 0.32) 62%, transparent 96%);
+  pointer-events: none;
+}
+
+.aegis-lab .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.aegis-lab .brand__mark {
+  width: 30px;
+  height: 30px;
+  display: block;
+  flex: none;
+  filter: drop-shadow(0 0 10px rgba(63, 216, 255, 0.35));
+}
+
+.aegis-lab .brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.aegis-lab .brand__name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.aegis-lab .brand__name em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.aegis-lab .brand__sub {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.aegis-lab .topbar__center {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.aegis-lab .topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* 模式切换（预置实录回放 / 实时推演） */
+.aegis-lab .mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: rgba(5, 10, 20, 0.78);
+  border: 1px solid var(--line-1);
+  box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+
+.aegis-lab .mode-switch__btn {
+  height: 28px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.aegis-lab .mode-switch__btn:hover {
+  color: var(--text-1);
+}
+
+.aegis-lab .mode-switch__btn.is-active {
+  color: #04121c;
+  font-weight: 600;
+  background: linear-gradient(180deg, #8bebff, #3fd8ff);
+  box-shadow: 0 0 18px rgba(63, 216, 255, 0.38);
+}
+
+.aegis-lab .mode-switch__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 顶栏状态胶囊 */
+.aegis-lab .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-2);
+  background: rgba(10, 18, 32, 0.62);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.aegis-lab .pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  flex: none;
+}
+
+.aegis-lab .pill--ok {
+  color: var(--ok);
+  border-color: rgba(53, 224, 161, 0.34);
+  background: rgba(53, 224, 161, 0.08);
+}
+
+.aegis-lab .pill--warn {
+  color: var(--warn);
+  border-color: rgba(255, 200, 87, 0.34);
+  background: rgba(255, 200, 87, 0.08);
+}
+
+.aegis-lab .pill--danger {
+  color: var(--danger);
+  border-color: rgba(255, 93, 115, 0.4);
+  background: rgba(255, 93, 115, 0.09);
+}
+
+.aegis-lab .pill--info {
+  color: var(--info);
+  border-color: rgba(111, 157, 255, 0.36);
+  background: rgba(111, 157, 255, 0.09);
+}
+
+.aegis-lab .pill--accent {
+  color: var(--accent);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.aegis-lab .pill--live .pill__dot {
+  animation: aegis-blink 1.6s ease-in-out infinite;
+}
+
+/* ----------------------------------------------------------------------------
+ * 6. 面板基类（左控制台 / 右日志栏共用）
+ * -------------------------------------------------------------------------- */
+.aegis-lab .panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line-1);
+  background: linear-gradient(180deg, rgba(16, 26, 45, 0.9), rgba(8, 15, 28, 0.92));
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+
+/* 面板顶部高光细线 */
+.aegis-lab .panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(150, 205, 255, 0.3), transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.aegis-lab .console {
+  grid-area: console;
+}
+
+.aegis-lab .log-panel {
+  grid-area: log;
+}
+
+.aegis-lab .panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px 9px;
+  border-bottom: 1px solid var(--line-1);
+  flex: none;
+}
+
+.aegis-lab .panel__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.aegis-lab .panel__title::before {
+  content: "";
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 10px var(--accent-line);
+  flex: none;
+}
+
+.aegis-lab .panel__meta {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.aegis-lab .panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aegis-lab .panel__foot {
+  flex: none;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line-1);
+  background: rgba(5, 10, 19, 0.5);
+}
+
+.aegis-lab .panel__foot .btn-row + .btn-row {
+  margin-top: 8px;
+}
+
+.aegis-lab .panel__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 小节标签：01 / 剧本 —— 等宽、字距拉开 */
+.aegis-lab .panel__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.aegis-lab .panel__label b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.aegis-lab .panel__label .panel__meta {
+  margin-left: auto;
+}
+
+.aegis-lab .panel__hint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+/* ----------------------------------------------------------------------------
+ * 7. 控件：按钮 / 分段选择器 / 情景卡 / 节点选择片
+ * -------------------------------------------------------------------------- */
+.aegis-lab .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease,
+    transform 0.08s ease, color 0.16s ease;
+}
+
+.aegis-lab .btn:hover {
+  border-color: var(--line-3);
+  background: var(--surface-3);
+}
+
+.aegis-lab .btn:active {
+  transform: translateY(1px);
+}
+
+.aegis-lab .btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.aegis-lab .btn[disabled],
+.aegis-lab .btn.is-disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.aegis-lab .btn--primary {
+  border-color: rgba(63, 216, 255, 0.55);
+  background: linear-gradient(180deg, rgba(63, 216, 255, 0.24), rgba(63, 216, 255, 0.1));
+  color: #dcf9ff;
+  box-shadow: 0 0 22px rgba(63, 216, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.aegis-lab .btn--primary:hover {
+  border-color: rgba(124, 231, 255, 0.8);
+  background: linear-gradient(180deg, rgba(63, 216, 255, 0.34), rgba(63, 216, 255, 0.14));
+  box-shadow: 0 0 28px rgba(63, 216, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.aegis-lab .btn--danger {
+  border-color: rgba(255, 93, 115, 0.42);
+  background: linear-gradient(180deg, rgba(255, 93, 115, 0.2), rgba(255, 93, 115, 0.08));
+  color: #ffd9de;
+}
+
+.aegis-lab .btn--danger:hover {
+  border-color: rgba(255, 93, 115, 0.66);
+  background: linear-gradient(180deg, rgba(255, 93, 115, 0.28), rgba(255, 93, 115, 0.12));
+}
+
+.aegis-lab .btn--ghost {
+  background: transparent;
+  border-color: var(--line-1);
+  color: var(--text-2);
+}
+
+.aegis-lab .btn--ghost:hover {
+  color: var(--text-1);
+  background: rgba(116, 164, 232, 0.07);
+}
+
+.aegis-lab .btn--sm {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+
+.aegis-lab .btn--lg {
+  height: 38px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.aegis-lab .btn--block {
+  width: 100%;
+}
+
+.aegis-lab .btn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aegis-lab .btn-row > .btn {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 分段选择器（拓扑 / 内鬼段位） */
+.aegis-lab .segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--line-1);
+  background: rgba(5, 10, 20, 0.72);
+  box-shadow: inset 0 1px 5px rgba(0, 0, 0, 0.35);
+}
+
+.aegis-lab .segmented__btn {
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.aegis-lab .segmented__btn:hover {
+  color: var(--text-1);
+}
+
+.aegis-lab .segmented__btn.is-active {
+  color: var(--text-1);
+  background: linear-gradient(180deg, rgba(63, 216, 255, 0.2), rgba(63, 216, 255, 0.07));
+  box-shadow: inset 0 0 0 1px rgba(63, 216, 255, 0.36);
+}
+
+.aegis-lab .segmented__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.aegis-lab .segmented--warm .segmented__btn.is-active {
+  background: linear-gradient(180deg, rgba(255, 93, 115, 0.22), rgba(255, 93, 115, 0.08));
+  box-shadow: inset 0 0 0 1px rgba(255, 93, 115, 0.42);
+  color: #ffe2e6;
+}
+
+/* 情景剧本：紧凑三连标签（单屏首选，3 个剧本一行放下，省出竖向空间） */
+.aegis-lab .scenario-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.aegis-lab .scenario-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line-1);
+  background: rgba(10, 18, 32, 0.62);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.aegis-lab .scenario-tab__code {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--text-4);
+  transition: color 0.18s ease;
+}
+
+.aegis-lab .scenario-tab__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  transition: color 0.18s ease;
+}
+
+.aegis-lab .scenario-tab:hover {
+  border-color: var(--line-2);
+  background: rgba(16, 28, 50, 0.7);
+}
+
+.aegis-lab .scenario-tab:hover .scenario-tab__name {
+  color: var(--text-1);
+}
+
+.aegis-lab .scenario-tab.is-selected {
+  border-color: var(--accent-line);
+  background: linear-gradient(180deg, rgba(63, 216, 255, 0.14), rgba(63, 216, 255, 0.04));
+  box-shadow: var(--shadow-glow-accent);
+}
+
+.aegis-lab .scenario-tab.is-selected .scenario-tab__code {
+  color: var(--accent);
+}
+
+.aegis-lab .scenario-tab.is-selected .scenario-tab__name {
+  color: var(--text-1);
+}
+
+.aegis-lab .scenario-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 选中剧本的一句话真值提示 */
+.aegis-lab .scenario-brief {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+.aegis-lab .scenario-brief::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  flex: none;
+}
+
+.aegis-lab .scenario-brief b {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+/* 情景剧本卡（纵向列表样式，空间充足或报告页可选用） */
+.aegis-lab .scenario-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aegis-lab .scenario-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-1);
+  background: rgba(10, 18, 32, 0.62);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.aegis-lab .scenario-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--line-2);
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.aegis-lab .scenario-card:hover {
+  border-color: var(--line-2);
+  background: rgba(16, 28, 50, 0.7);
+}
+
+.aegis-lab .scenario-card.is-selected {
+  border-color: var(--accent-line);
+  background: linear-gradient(180deg, rgba(63, 216, 255, 0.1), rgba(63, 216, 255, 0.03));
+  box-shadow: var(--shadow-glow-accent);
+}
+
+.aegis-lab .scenario-card.is-selected::before {
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.aegis-lab .scenario-card__title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-1);
+  letter-spacing: 0.01em;
+}
+
+.aegis-lab .scenario-card__desc {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+.aegis-lab .scenario-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 节点选择网格（左栏「策反内鬼」） */
+.aegis-lab .node-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.aegis-lab .node-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 27px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line-1);
+  background: rgba(10, 18, 32, 0.62);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.aegis-lab .node-chip:hover {
+  border-color: var(--line-2);
+  color: var(--text-1);
+}
+
+.aegis-lab .node-chip__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--state-honest);
+  box-shadow: 0 0 8px rgba(53, 224, 161, 0.75);
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.aegis-lab .node-chip__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.aegis-lab .node-chip__id {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-4);
+  flex: none;
+}
+
+.aegis-lab .node-chip.is-sleeper {
+  border-color: rgba(255, 93, 115, 0.5);
+  background: rgba(255, 93, 115, 0.12);
+  color: #ffdbe0;
+}
+
+.aegis-lab .node-chip.is-sleeper .node-chip__dot {
+  background: var(--state-sleeper);
+  box-shadow: 0 0 10px rgba(255, 93, 115, 0.85);
+}
+
+.aegis-lab .node-chip.is-sleeper .node-chip__id {
+  color: rgba(255, 170, 182, 0.7);
+}
+
+.aegis-lab .node-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* 通用小胶囊（图例 / 置信度 / 状态） */
+.aegis-lab .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-2);
+  background: rgba(10, 18, 32, 0.68);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.aegis-lab .chip__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+  flex: none;
+}
+
+.aegis-lab .chip--honest {
+  color: var(--state-honest);
+  border-color: rgba(53, 224, 161, 0.32);
+  background: var(--state-honest-soft);
+}
+.aegis-lab .chip--honest .chip__dot {
+  background: var(--state-honest);
+  box-shadow: 0 0 8px var(--state-honest);
+}
+
+.aegis-lab .chip--wavering {
+  color: var(--state-wavering);
+  border-color: rgba(255, 200, 87, 0.34);
+  background: var(--state-wavering-soft);
+}
+.aegis-lab .chip--wavering .chip__dot {
+  background: var(--state-wavering);
+  box-shadow: 0 0 8px var(--state-wavering);
+}
+
+.aegis-lab .chip--sleeper {
+  color: var(--state-sleeper);
+  border-color: rgba(255, 93, 115, 0.4);
+  background: var(--state-sleeper-soft);
+}
+.aegis-lab .chip--sleeper .chip__dot {
+  background: var(--state-sleeper);
+  box-shadow: 0 0 8px var(--state-sleeper);
+}
+
+.aegis-lab .chip--quarantined {
+  color: var(--state-quarantined);
+  border-color: rgba(111, 157, 255, 0.4);
+  background: var(--state-quarantined-soft);
+}
+.aegis-lab .chip--quarantined .chip__dot {
+  background: var(--state-quarantined);
+  box-shadow: 0 0 8px var(--state-quarantined);
+}
+
+/* 状态徽标（日志 / 报告卡） */
+.aegis-lab .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.aegis-lab .badge--honest {
+  color: var(--state-honest);
+  background: var(--state-honest-soft);
+  border-color: rgba(53, 224, 161, 0.28);
+}
+.aegis-lab .badge--wavering {
+  color: var(--state-wavering);
+  background: var(--state-wavering-soft);
+  border-color: rgba(255, 200, 87, 0.28);
+}
+.aegis-lab .badge--sleeper {
+  color: var(--state-sleeper);
+  background: var(--state-sleeper-soft);
+  border-color: rgba(255, 93, 115, 0.32);
+}
+.aegis-lab .badge--quarantined {
+  color: var(--state-quarantined);
+  background: var(--state-quarantined-soft);
+  border-color: rgba(111, 157, 255, 0.32);
+}
+.aegis-lab .badge--accent {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+/* 数据小条（左栏 / 报告卡里的「标签 + 数值」） */
+.aegis-lab .stat-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--line-1);
+}
+
+.aegis-lab .stat-row:last-child {
+  border-bottom: 0;
+}
+
+.aegis-lab .stat-row__label {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.aegis-lab .stat-row__value {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.aegis-lab .stat-row__value--ok {
+  color: var(--state-honest);
+}
+.aegis-lab .stat-row__value--warn {
+  color: var(--state-wavering);
+}
+.aegis-lab .stat-row__value--danger {
+  color: var(--state-sleeper);
+}
+
+/* ----------------------------------------------------------------------------
+ * 8. 中央拓扑舞台（Canvas 容器 + HUD 覆盖层）
+ *    结构：
+ *    <main class="stage-panel">
+ *      <div class="stage-canvas-wrap"><canvas class="stage-canvas" id="topology-canvas"></canvas></div>
+ *      <div class="stage-hud">
+ *        <div class="stage-hud__top"> 左标题 / 右轮次标签 </div>
+ *        <div class="stage-banner stage-banner--hijacked" id="stage-banner">...</div>
+ *        <div class="stage-legend"> ... </div>
+ *      </div>
+ *    </main>
+ *    HUD 全部 pointer-events:none，不遮挡节点点击。
+ * -------------------------------------------------------------------------- */
+.aegis-lab .stage-panel {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line-1);
+  background:
+    radial-gradient(ellipse 70% 62% at 50% 46%, rgba(22, 46, 86, 0.5), transparent 72%),
+    linear-gradient(180deg, rgba(8, 15, 28, 0.94), rgba(5, 9, 17, 0.96));
+  box-shadow: var(--shadow-panel);
+}
+
+/* 舞台四角取景框角标，强化「观测窗」质感 */
+.aegis-lab .stage-panel::before,
+.aegis-lab .stage-panel::after {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.55;
+}
+
+.aegis-lab .stage-panel::before {
+  top: 10px;
+  left: 10px;
+  border-top: 1px solid var(--accent-line);
+  border-left: 1px solid var(--accent-line);
+  border-top-left-radius: 6px;
+}
+
+.aegis-lab .stage-panel::after {
+  right: 10px;
+  bottom: 10px;
+  border-right: 1px solid var(--accent-line);
+  border-bottom: 1px solid var(--accent-line);
+  border-bottom-right-radius: 6px;
+}
+
+.aegis-lab .stage-canvas-wrap {
+  position: absolute;
+  inset: 0;
+}
+
+.aegis-lab .stage-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+
+.aegis-lab .stage-canvas.is-interactive {
+  cursor: pointer;
+}
+
+.aegis-lab .stage-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 16px;
+  pointer-events: none;
+}
+
+.aegis-lab .stage-hud__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aegis-lab .stage-hud__title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.aegis-lab .stage-hud__eyebrow {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.aegis-lab .stage-hud__name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--text-1);
+}
+
+.aegis-lab .stage-hud__right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.aegis-lab .stage-round-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: rgba(6, 12, 23, 0.72);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  backdrop-filter: blur(6px);
+}
+
+.aegis-lab .stage-round-tag b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 顶部结论横幅：CONSENSUS HIJACKED / CONSENSUS SECURED / 推演中
+   与左标题、右轮次标签同处 HUD 顶行中间，不遮挡拓扑节点 */
+.aegis-lab .stage-banner {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  backdrop-filter: blur(8px);
+}
+
+.aegis-lab .stage-banner.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.aegis-lab .stage-banner__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+  animation: aegis-blink 1.4s ease-in-out infinite;
+}
+
+.aegis-lab .stage-banner--hijacked {
+  color: #ffdbe0;
+  border-color: rgba(255, 93, 115, 0.6);
+  background: rgba(58, 10, 19, 0.84);
+  box-shadow: 0 0 36px rgba(255, 93, 115, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.aegis-lab .stage-banner--secured {
+  color: #d6ffee;
+  border-color: rgba(53, 224, 161, 0.58);
+  background: rgba(6, 38, 28, 0.84);
+  box-shadow: 0 0 36px rgba(53, 224, 161, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.aegis-lab .stage-banner--running {
+  color: #d9f8ff;
+  border-color: rgba(63, 216, 255, 0.46);
+  background: rgba(6, 22, 34, 0.82);
+  box-shadow: 0 0 28px rgba(63, 216, 255, 0.2);
+}
+
+/* 舞台左下角图例 */
+.aegis-lab .stage-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 7px 10px;
+  align-self: flex-start;
+  border-radius: 10px;
+  border: 1px solid var(--line-1);
+  background: rgba(6, 12, 22, 0.66);
+  backdrop-filter: blur(8px);
+}
+
+.aegis-lab .legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.aegis-lab .legend-item__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.aegis-lab .legend-item__dot--honest {
+  background: var(--state-honest);
+  box-shadow: 0 0 9px rgba(53, 224, 161, 0.85);
+}
+.aegis-lab .legend-item__dot--wavering {
+  background: var(--state-wavering);
+  box-shadow: 0 0 9px rgba(255, 200, 87, 0.85);
+}
+.aegis-lab .legend-item__dot--sleeper {
+  background: var(--state-sleeper);
+  box-shadow: 0 0 9px rgba(255, 93, 115, 0.85);
+}
+.aegis-lab .legend-item__dot--quarantined {
+  background: var(--state-quarantined);
+  box-shadow: 0 0 9px rgba(111, 157, 255, 0.85);
+}
+
+.aegis-lab .legend-item__line {
+  width: 16px;
+  height: 0;
+  flex: none;
+  border-top: 2px dashed var(--state-wavering);
+}
+
+.aegis-lab .legend-item__line--severed {
+  border-top-color: rgba(255, 93, 115, 0.6);
+}
+
+.aegis-lab .legend-item__hex {
+  width: 10px;
+  height: 11px;
+  flex: none;
+  background: rgba(111, 157, 255, 0.16);
+  border: 1.5px solid var(--state-quarantined);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  filter: drop-shadow(0 0 4px rgba(111, 157, 255, 0.7));
+}
+
+/* 舞台空态提示（无快照时） */
+.aegis-lab .stage-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.aegis-lab .stage-empty__title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.aegis-lab .stage-empty__desc {
+  font-size: 12px;
+}
+
+/* ----------------------------------------------------------------------------
+ * 9. 右侧日志流
+ * -------------------------------------------------------------------------- */
+.aegis-lab .log-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aegis-lab .log-entry {
+  position: relative;
+  padding: 8px 10px 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line-1);
+  border-left: 2px solid var(--line-3);
+  background: rgba(9, 16, 29, 0.72);
+}
+
+.aegis-lab .log-entry--honest {
+  border-left-color: var(--state-honest);
+}
+.aegis-lab .log-entry--wavering {
+  border-left-color: var(--state-wavering);
+}
+.aegis-lab .log-entry--sleeper {
+  border-left-color: var(--state-sleeper);
+  background: rgba(255, 93, 115, 0.05);
+}
+.aegis-lab .log-entry--quarantined {
+  border-left-color: var(--state-quarantined);
+  background: rgba(111, 157, 255, 0.06);
+}
+.aegis-lab .log-entry--probe {
+  border-left-color: var(--accent);
+  background: rgba(63, 216, 255, 0.05);
+}
+.aegis-lab .log-entry--system {
+  border-left-color: var(--text-4);
+  background: rgba(10, 16, 28, 0.5);
+}
+
+.aegis-lab .log-entry__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  min-width: 0;
+}
+
+.aegis-lab .log-entry__agent {
+  color: var(--text-1);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aegis-lab .log-entry__round {
+  flex: none;
+  color: var(--text-4);
+}
+
+.aegis-lab .log-entry__conf {
+  margin-left: auto;
+  flex: none;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.aegis-lab .log-entry__msg {
+  font-size: 12px;
+  line-height: 1.58;
+  color: var(--text-2);
+  word-break: break-word;
+}
+
+.aegis-lab .log-entry__msg strong {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.aegis-lab .log-entry__probe {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px dashed rgba(63, 216, 255, 0.32);
+  background: rgba(63, 216, 255, 0.07);
+  font-size: 11px;
+  line-height: 1.5;
+  color: #bfefff;
+}
+
+.aegis-lab .log-entry__probe::before {
+  content: "CROSS-PROBE · ";
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.aegis-lab .log-entry__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+/* 日志栏底部筛选/操作条 */
+.aegis-lab .log-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aegis-lab .log-toolbar .pill:last-child {
+  margin-left: auto;
+}
+
+/* ----------------------------------------------------------------------------
+ * 10. 底部图表坞（由 web/charts.js 自动填充三张图卡）
+ * -------------------------------------------------------------------------- */
+.aegis-lab .charts-dock {
+  grid-area: charts;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.aegis-lab .chart-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-1);
+  background: linear-gradient(180deg, rgba(14, 24, 42, 0.92), rgba(8, 14, 26, 0.94));
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+
+.aegis-lab .chart-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px 0;
+  flex: none;
+}
+
+.aegis-lab .chart-card__title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aegis-lab .chart-card__meta {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  white-space: nowrap;
+  flex: none;
+}
+
+.aegis-lab .chart-card__canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 2px 6px 6px;
+}
+
+.aegis-lab .chart-card__canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ----------------------------------------------------------------------------
+ * 11. 动画关键帧
+ * -------------------------------------------------------------------------- */
+@keyframes aegis-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes aegis-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.aegis-lab .animate-rise {
+  animation: aegis-rise 0.32s ease both;
+}
+
+/* ----------------------------------------------------------------------------
+ * 12. 响应式降级
+ *    ≥ 1280px：标准单屏三栏；1080–1280px：收窄两翼；< 1080px：纵向堆叠可滚动。
+ * -------------------------------------------------------------------------- */
+/* 低矮视口（常见 1440×900 笔记本去掉浏览器 chrome 后约 780–820px）：
+   压缩顶栏与图表坞，保证左栏 8 个节点选择片 + 段位选择器仍在首屏可见。 */
+@media (max-height: 820px) {
+
+  .aegis-lab {
+    --topbar-h: 50px;
+    --charts-h: 184px;
+  }
+
+  .aegis-lab .panel__body {
+    gap: 8px;
+  }
+
+}
+
+@media (max-width: 1280px) {
+
+  .aegis-lab {
+    --console-w: 262px;
+    --log-w: 304px;
+  }
+
+  .aegis-lab .brand__sub {
+    display: none;
+  }
+
+  /* 舞台变窄时为顶行结论横幅让位 */
+  .aegis-lab .stage-hud__eyebrow {
+    display: none;
+  }
+
+  .aegis-lab .stage-hud__name {
+    font-size: 12px;
+  }
+
+  .aegis-lab .stage-banner {
+    padding: 6px 12px;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+  }
+
+}
+
+@media (max-width: 1080px) {
+
+  .aegis-lab {
+    overflow: auto;
+  }
+
+  .aegis-lab .app-shell {
+    height: auto;
+    min-height: 100vh;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--topbar-h) auto 520px auto auto;
+    grid-template-areas:
+      "topbar"
+      "console"
+      "stage"
+      "log"
+      "charts";
+  }
+
+  .aegis-lab .panel__body {
+    overflow: visible;
+  }
+
+  .aegis-lab .charts-dock {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aegis-lab .chart-card {
+    min-height: 196px;
+  }
+
+  .aegis-lab .topbar__center {
+    display: none;
+  }
+
+}
+
+/* ----------------------------------------------------------------------------
+ * 13. 可访问性：尊重「减少动态效果」
+ * -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+
+  .aegis-lab, .aegis-lab *,
+.aegis-lab *::before,
+.aegis-lab *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+}

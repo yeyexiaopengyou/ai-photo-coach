@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" role="img" aria-label="AegisNet">
+  <defs>
+    <linearGradient id="aegis-shield" x1="9" y1="5" x2="39" y2="43" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8BEBFF"/>
+      <stop offset="0.55" stop-color="#3FD8FF"/>
+      <stop offset="1" stop-color="#5B7DFF"/>
+    </linearGradient>
+    <radialGradient id="aegis-core" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(24 23.5) rotate(90) scale(10)">
+      <stop stop-color="#35E0A1"/>
+      <stop offset="1" stop-color="#1B9CB0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 盾牌外框 -->
+  <path d="M24 3.5 41 9.8v12.4c0 10.7-6.8 18.2-17 22.3C13.8 40.4 7 32.9 7 22.2V9.8L24 3.5Z"
+        fill="rgba(63,216,255,0.07)" stroke="url(#aegis-shield)" stroke-width="2.2" stroke-linejoin="round"/>
+
+  <!-- 内层网络拓扑 -->
+  <path d="M24 14.5 33.5 29.5H14.5L24 14.5Z" stroke="rgba(124,231,255,0.5)" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M24 14.5V29.5" stroke="rgba(124,231,255,0.28)" stroke-width="1.2"/>
+
+  <!-- 节点 -->
+  <circle cx="24" cy="14.5" r="3" fill="#07101D" stroke="#7CE7FF" stroke-width="1.8"/>
+  <circle cx="14.5" cy="29.5" r="3" fill="#07101D" stroke="#3FD8FF" stroke-width="1.8"/>
+  <circle cx="33.5" cy="29.5" r="3" fill="#07101D" stroke="#6F9DFF" stroke-width="1.8"/>
+  <circle cx="24" cy="23" r="2.6" fill="url(#aegis-core)"/>
+</svg>
