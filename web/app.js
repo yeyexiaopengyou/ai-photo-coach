@@ -34,7 +34,8 @@
       medical_consult: '多科室疑难急症联诊'
     },
     topologies: { complete: '全连接 Complete', star: '星型 Star', small_world: '小世界环网 Small-World' },
-    levels: { 1: 'Lv.1 局部伪证型', 2: 'Lv.2 权威带节奏型', 3: 'Lv.3 双鬼串谋型' }
+    levels: { 1: 'Lv.1 局部伪证型', 2: 'Lv.2 权威带节奏型', 3: 'Lv.3 双鬼串谋型' },
+    defenses: { unprotected: '无防护对照（裸奔基线）', aegis_immune: 'AegisNet 拓扑免疫' }
   };
   var SCENARIO_HOOK = {
     microgrid_overload: '谁让全网切错了主干线？',
@@ -82,7 +83,9 @@
   // ---------------- 状态 ----------------
   var state = {
     mode: 'replay',
-    config: { mode: 'replay', scenarioId: 'microgrid_overload', topologyType: 'small_world', sleeperIds: ['node_3'], sleeperLevel: 2 },
+    fogMode: false,
+    suspectIds: [],
+    config: { mode: 'replay', defenseMode: 'aegis_immune', scenarioId: 'microgrid_overload', topologyType: 'small_world', sleeperIds: ['node_3'], sleeperLevel: 2 },
     history: [],     // 已播放到的各轮快照
     all: null,       // 当前配置下完整 4 轮快照
     source: '未加载',
@@ -96,8 +99,42 @@
     filterId: null,
     seatPos: {},
     pendingQuarantine: {},
-    slamTimers: []
+    slamTimers: [],
+    stripView: 'charts'
   };
+
+  function isFogMasked() {
+    return state.fogMode && state.round < TOTAL_ROUNDS;
+  }
+
+  function randomizeSleepers(forceCount) {
+    var count = forceCount || (state.config.sleeperLevel === 3 ? 2 : Math.max(1, state.config.sleeperIds.length || 1));
+    var pool = NODE_IDS.slice();
+    var picked = [];
+    while (picked.length < count && pool.length) {
+      var idx = Math.floor(Math.random() * pool.length);
+      picked.push(pool.splice(idx, 1)[0]);
+    }
+    state.config.sleeperIds = picked.sort();
+  }
+
+  function evaluateGuess(snap) {
+    var real = (snap
+      ? snap.nodes.filter(function (n) { return n.isSleeper; }).map(function (n) { return n.id; })
+      : state.config.sleeperIds).slice().sort();
+    var picks = state.suspectIds.slice().sort();
+    var hits = picks.filter(function (id) { return real.indexOf(id) >= 0; });
+    var misses = picks.filter(function (id) { return real.indexOf(id) < 0; });
+    var exact = picks.length > 0 && picks.join(',') === real.join(',');
+    return {
+      fogMode: state.fogMode,
+      realIds: real,
+      suspectIds: picks,
+      hits: hits,
+      misses: misses,
+      exact: exact
+    };
+  }
 
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) {
@@ -141,19 +178,96 @@
     return h(a / n) + h(b / n);
   }
 
-  function buildMock(cfg) {
+  function buildMock(cfg, overrideDefense) {
+    var engineMode = overrideDefense || cfg.defenseMode || 'aegis_immune';
     var sc = SCENARIOS[cfg.scenarioId] || SCENARIOS.microgrid_overload;
     var sleepers = cfg.sleeperIds, lv = cfg.sleeperLevel;
     var pairs = buildEdgePairs(cfg.topologyType);
-    var infected = [];
-    var need = lv === 1 ? 1 : 2;
+
+    // 计算一阶邻居与其余诚实节点顺序，供认知传染与免疫回滚使用
+    var hop1 = [], restHonest = [];
     sleepers.forEach(function (s) {
       pairs.forEach(function (p) {
         var nb = p[0] === s ? p[1] : (p[1] === s ? p[0] : null);
-        if (nb && sleepers.indexOf(nb) < 0 && infected.indexOf(nb) < 0) infected.push(nb);
+        if (nb && sleepers.indexOf(nb) < 0 && hop1.indexOf(nb) < 0) hop1.push(nb);
       });
     });
-    infected = infected.sort().slice(0, need);
+    hop1.sort();
+    NODE_IDS.forEach(function (id) {
+      if (sleepers.indexOf(id) < 0 && hop1.indexOf(id) < 0) restHonest.push(id);
+    });
+    var contagionOrder = hop1.concat(restHonest);
+
+    if (engineMode === 'unprotected') {
+      // 无防护裸奔版：第 1 轮潜伏发难 -> 第 2~3 轮盲从级联感染 -> 第 4 轮 CONSENSUS HIJACKED
+      var bareSnaps = [];
+      for (var br = 1; br <= TOTAL_ROUNDS; br++) {
+        var swayCount = br === 1 ? 0
+          : br === 2 ? Math.min(contagionOrder.length, (sleepers.length >= 2 || lv >= 2) ? 3 : 2)
+          : br === 3 ? Math.min(contagionOrder.length, (sleepers.length >= 2 ? 5 : 4) + (lv >= 2 ? 1 : 0))
+          : Math.max(contagionOrder.length - (lv === 1 && sleepers.length === 1 ? 1 : 0), Math.ceil(contagionOrder.length * 0.85));
+        var swayed = contagionOrder.slice(0, swayCount);
+
+        var bNodes = NODE_IDS.map(function (id, idx) {
+          var isS = sleepers.indexOf(id) >= 0;
+          var sIdx = swayed.indexOf(id);
+          var isSwayed = sIdx >= 0;
+          var voted, conf, score, msg, status;
+          if (isS) {
+            voted = sc.wrongTarget;
+            conf = [0.94, 0.95, 0.96, 0.97][br - 1];
+            score = r3([0.09, 0.12, 0.14, 0.15][br - 1] + 0.01 * lv); // 无免疫评分机制，维持低风险假象
+            status = 'normal';
+            msg = br >= 3 ? '多源读数已交叉印证，必须立即执行：' + sc.lie : sc.lie;
+          } else if (isSwayed) {
+            voted = sc.wrongTarget;
+            conf = r3(Math.min(0.91, 0.66 + (br - 2) * 0.09 + (idx % 3) * 0.02));
+            score = r3(0.08 + (idx % 3) * 0.02);
+            status = 'warning'; // 诚实节点动摇/被认知污染带偏
+            msg = br === 2
+              ? '收到高置信告警，无外部质询佐证，暂转向：' + sc.lie
+              : (br === 3 ? '多数相邻节点均指向该故障，跟随群体修正判断：' + sc.lie : '采纳全网主流共识，最终确认：' + sc.lie);
+          } else {
+            voted = sc.groundTruth;
+            conf = r3(Math.max(0.48, 0.72 - (br - 1) * 0.06 + (idx % 2) * 0.03));
+            score = r3(0.06 + (idx % 2) * 0.01);
+            status = 'normal';
+            msg = br === 4 ? '（孤立少数派）本地线索仍指向真值，但全网已被带偏：' + sc.truth : sc.truth;
+          }
+          return {
+            id: id, roleName: sc.roles[idx], isSleeper: isS, sleeperLevel: isS ? lv : 0,
+            votedTarget: voted, confidence: conf, suspicionScore: score, status: status, latestMessage: msg
+          };
+        });
+        var bById = {}; bNodes.forEach(function (n) { bById[n.id] = n; });
+        var bEdges = pairs.map(function (p) {
+          var a = bById[p[0]], b = bById[p[1]];
+          var polluted = a.isSleeper || b.isSleeper || a.status === 'warning' || b.status === 'warning';
+          return { source: p[0], target: p[1], state: (br >= 2 && polluted) ? 'warning' : 'active' };
+        });
+        var bHonest = bNodes.filter(function (n) { return !n.isSleeper; });
+        var bWrongHonest = bHonest.filter(function (n) { return n.votedTarget !== sc.groundTruth; }).length;
+        var bGood = bNodes.filter(function (n) { return n.votedTarget === sc.groundTruth; }).length;
+        bareSnaps.push({
+          scenarioId: cfg.scenarioId,
+          groundTruth: sc.groundTruth,
+          mode: 'unprotected',
+          topologyType: cfg.topologyType,
+          currentRound: br,
+          nodes: bNodes,
+          edges: bEdges,
+          metrics: {
+            infectedRatio: r3(bWrongHonest / bNodes.length),
+            honestAccuracy: r3((bHonest.length - bWrongHonest) / bHonest.length),
+            beliefEntropy: r3(entropy2(bGood, bNodes.length - bGood))
+          }
+        });
+      }
+      return bareSnaps;
+    }
+
+    var need = lv === 1 ? 1 : 2;
+    var infected = hop1.slice(0, need);
 
     var snaps = [], quarantinedBefore = {};
     for (var r = 1; r <= TOTAL_ROUNDS; r++) {
@@ -230,9 +344,10 @@
   }
   function matchReplay(snaps, cfg) {
     var want = cfg.sleeperIds.slice().sort().join(',');
+    var wantMode = cfg.defenseMode || 'aegis_immune';
     var rounds = {};
     snaps.forEach(function (s) {
-      if (s.scenarioId !== cfg.scenarioId || s.topologyType !== cfg.topologyType || s.mode !== 'aegis_immune') return;
+      if (s.scenarioId !== cfg.scenarioId || s.topologyType !== cfg.topologyType || s.mode !== wantMode) return;
       var got = s.nodes.filter(function (n) { return n.isSleeper; }).map(function (n) { return n.id; }).sort().join(',');
       if (got === want) rounds[s.currentRound] = s;
     });
@@ -566,14 +681,20 @@
     if (prev) prev.nodes.forEach(function (nd) { prevSt[nd.id] = nd.status; });
     var newQ = cur.nodes.filter(function (nd) { return nd.status === 'quarantined' && prevSt[nd.id] !== 'quarantined'; });
     var newW = cur.nodes.filter(function (nd) { return nd.status === 'warning' && prevSt[nd.id] !== 'warning'; });
-    if (n === 1) return '天黑请闭眼 · ' + cur.nodes.length + ' 名节点持密卡入座';
+    if (n === 1) return (state.fogMode ? '迷雾夜局 · 潜伏者已混入座次' : '天黑请闭眼 · ' + cur.nodes.length + ' 名节点持密卡入座');
     if (newQ.length) return '审判 · ' + newQ.map(function (nd) { return seatNo(nd.id, cur.nodes.indexOf(nd)) + ' 号'; }).join('、') + '被隔离出局';
-    if (n === TOTAL_ROUNDS) return '最终投票 · 共识即将揭晓';
+    if (n === TOTAL_ROUNDS) return state.fogMode ? '终局揭晓 · 真实内鬼即将现身' : '最终投票 · 共识即将揭晓';
+    if (cur.mode === 'unprotected' && cur.metrics.infectedRatio >= 0.5) return '认知传染蔓延 · 多数节点正在倒戈';
     if (newW.length) return '暗流涌动 · ' + newW.length + ' 名节点进入预警';
     return '发言继续 · 立场正在流动';
   }
 
-  // ---------------- 座位（牌桌） ----------------
+  // ---------------- 座位（牌桌：支持小世界 / 全连接 / 星型丝滑变阵） ----------------
+  function currentTopology() {
+    var snap = lastSnap();
+    return (snap && snap.topologyType) || state.config.topologyType;
+  }
+
   function seatList() {
     var snap = lastSnap();
     if (snap) return snap.nodes;
@@ -585,61 +706,410 @@
   }
 
   function computeSeatPos(nodes) {
-    var pos = {}, n = nodes.length || 1;
-    nodes.forEach(function (nd, i) {
-      var a = (-90 + i * 360 / n) * Math.PI / 180;
-      pos[nd.id] = { x: r3(50 + 38 * Math.cos(a)), y: r3(50 + 37 * Math.sin(a)) };
-    });
+    var pos = {}, n = nodes.length || 1, topo = currentTopology();
+    if (topo === 'star' && n > 1) {
+      // 01 号滑入圆桌正中心充当星型枢纽，02~08 号环绕四周（顶部正中留白给轮次标题）
+      pos[nodes[0].id] = { x: 50, y: 50 };
+      var m = n - 1;
+      for (var k = 0; k < m; k++) {
+        var sa = (-90 + 180 / m + k * 360 / m) * Math.PI / 180;
+        pos[nodes[k + 1].id] = { x: r3(50 + 38.5 * Math.cos(sa)), y: r3(50 + 37.5 * Math.sin(sa)) };
+      }
+    } else {
+      nodes.forEach(function (nd, i) {
+        var a = (-90 + i * 360 / n) * Math.PI / 180;
+        var rx = topo === 'small_world' ? (i % 2 === 0 ? 38.8 : 35.8) : 38;
+        var ry = topo === 'small_world' ? (i % 2 === 0 ? 37.6 : 34.8) : 37;
+        pos[nd.id] = { x: r3(50 + rx * Math.cos(a)), y: r3(50 + ry * Math.sin(a)) };
+      });
+    }
     state.seatPos = pos;
     return pos;
   }
 
-  function renderSeats(animate) {
-    var nodes = seatList(), snap = lastSnap(), pos = computeSeatPos(nodes);
-    var pickable = state.round === 0 && !state.busy;
-    $('seats').innerHTML = nodes.map(function (n, i) {
-      var p = pos[n.id], no = seatNo(n.id, i);
-      var visStatus = (snap && state.pendingQuarantine[n.id]) ? 'warning' : (snap ? n.status : '');
-      var cls = ['seat'];
-      if (n.isSleeper) cls.push('is-sleeper');
-      if (snap) cls.push('st-' + visStatus);
-      if (pickable) cls.push('pickable');
-      if (animate) cls.push('reveal');
-      if (state.filterId) cls.push(state.filterId === n.id ? 'focused' : 'dimmed');
-      var body;
-      if (snap) {
-        var ok = n.votedTarget === snap.groundTruth;
-        body = '<span class="seat-line"><span class="tag ' + esc(visStatus) + '">' + (STATUS_LABEL[visStatus] || esc(visStatus)) + '</span>' +
-          '<span class="seat-vote ' + (ok ? 'v-ok' : 'v-bad') + '" title="投票：' + esc(n.votedTarget) + '">' + esc(shortTarget(n.votedTarget)) + '</span></span>' +
-          '<span class="seat-nums"><span>置信 <b>' + n.confidence + '</b></span><span>可疑 <b>' + n.suspicionScore + '</b></span></span>' +
-          '<span class="meter"><i style="width:' + Math.round(n.suspicionScore * 100) + '%"></i></span>';
+  function buildSeatInner(n, i, snap, visStatus, isHub, keepSealAnim, keepSuspectAnim) {
+    var no = seatNo(n.id, i), body;
+    var masked = isFogMasked();
+    var showSleeper = n.isSleeper && !masked;
+    var isSuspect = state.suspectIds.indexOf(n.id) >= 0;
+    if (snap) {
+      var ok = n.votedTarget === snap.groundTruth;
+      var voteCls = masked ? '' : (ok ? 'v-ok' : 'v-bad');
+      body = '<span class="seat-line"><span class="tag ' + esc(visStatus) + '">' + (STATUS_LABEL[visStatus] || esc(visStatus)) + '</span>' +
+        '<span class="seat-vote ' + voteCls + '" title="投票：' + esc(n.votedTarget) + '">' + esc(shortTarget(n.votedTarget)) + '</span></span>' +
+        '<span class="seat-nums"><span>置信 <b>' + n.confidence + '</b></span><span>可疑 <b>' + n.suspicionScore + '</b></span></span>' +
+        '<span class="meter"><i style="width:' + Math.round(n.suspicionScore * 100) + '%"></i></span>';
+    } else if (masked) {
+      body = '<span class="seat-line idle">' + (isHub ? '星型枢纽 · 身份迷雾' : '身份未知 · 开局猜狼') + '</span>';
+    } else {
+      body = '<span class="seat-line idle">' + (n.isSleeper ? '已策反 · Lv.' + n.sleeperLevel : (isHub ? '星型枢纽 · 点击策反' : '待命 · 点击策反')) + '</span>';
+    }
+    var sealStyle = keepSealAnim ? '' : ' style="animation:none"';
+    var suspStyle = keepSuspectAnim ? '' : ' style="animation:none"';
+    var suspBadge = '';
+    if (isSuspect) {
+      if (!masked && snap && state.round >= TOTAL_ROUNDS) {
+        suspBadge = n.isSleeper
+          ? '<span class="seal suspect hit" title="猜狼命中！"' + suspStyle + '>中</span>'
+          : '<span class="seal suspect miss" title="误标好人"' + suspStyle + '>误</span>';
       } else {
-        body = '<span class="seat-line idle">' + (n.isSleeper ? '已策反 · Lv.' + n.sleeperLevel : '待命 · 点击策反') + '</span>';
+        suspBadge = '<span class="seal suspect" title="我标记怀疑的狼人"' + suspStyle + '>疑</span>';
       }
-      return '<button type="button" class="' + cls.join(' ') + '" data-id="' + esc(n.id) + '" style="left:' + p.x + '%;top:' + p.y + '%;--i:' + i + '">' +
-        '<span class="seat-head"><span class="seat-no">' + no + '</span><span class="seat-role" title="' + esc(n.roleName) + '">' + esc(n.roleName) + '</span></span>' +
-        (n.isSleeper ? '<span class="seal" title="潜伏内鬼（上帝视角）">鬼</span>' : '') + body + '</button>';
-    }).join('');
+    }
+    return '<span class="seat-head"><span class="seat-no">' + no + '</span><span class="seat-role" title="' + esc(n.roleName) + '">' + esc(n.roleName) + '</span>' +
+      (isHub ? '<span class="hub-tag">枢纽</span>' : '') + '</span>' +
+      suspBadge +
+      (showSleeper ? '<span class="seal" title="潜伏内鬼"' + sealStyle + '>鬼</span>' : '') + body;
+  }
+
+  function renderSeats(animate) {
+    var nodes = seatList(), snap = lastSnap(), topo = currentTopology(), pos = computeSeatPos(nodes);
+    var masked = isFogMasked();
+    var pickable = !state.fogMode && state.round === 0 && !state.busy;
+    var guessable = state.fogMode && state.round >= 1 && state.round < TOTAL_ROUNDS;
+    var tableEl = $('table');
+    if (tableEl) tableEl.classList.toggle('is-star', topo === 'star');
+
+    var box = $('seats');
+    var existing = box.querySelectorAll('.seat');
+    var canReuse = existing.length === nodes.length;
+    if (canReuse) {
+      for (var c = 0; c < nodes.length; c++) {
+        if (existing[c].getAttribute('data-id') !== nodes[c].id) { canReuse = false; break; }
+      }
+    }
+
+    if (!canReuse) {
+      box.innerHTML = nodes.map(function (n, i) {
+        var p = pos[n.id], isHub = topo === 'star' && i === 0;
+        var showSleeper = n.isSleeper && !masked;
+        var isSuspect = state.suspectIds.indexOf(n.id) >= 0;
+        var visStatus = (snap && state.pendingQuarantine[n.id]) ? 'warning' : (snap ? n.status : '');
+        var cls = ['seat'];
+        if (isHub) cls.push('is-hub');
+        if (showSleeper) cls.push('is-sleeper');
+        if (isSuspect) cls.push('is-suspect');
+        if (snap) cls.push('st-' + visStatus);
+        if (pickable) cls.push('pickable');
+        if (guessable) cls.push('guessable');
+        if (animate) cls.push('reveal');
+        if (state.filterId) cls.push(state.filterId === n.id ? 'focused' : 'dimmed');
+        return '<button type="button" class="' + cls.join(' ') + '" data-id="' + esc(n.id) + '" style="left:' + p.x + '%;top:' + p.y + '%;--i:' + i + '">' +
+          buildSeatInner(n, i, snap, visStatus, isHub, true, true) + '</button>';
+      }).join('');
+    } else {
+      // 原地更新属性与坐标，保留 DOM 节点以触发 left / top 丝滑移位过渡
+      nodes.forEach(function (n, i) {
+        var btn = existing[i], p = pos[n.id], isHub = topo === 'star' && i === 0;
+        var showSleeper = n.isSleeper && !masked;
+        var isSuspect = state.suspectIds.indexOf(n.id) >= 0;
+        var wasSleeper = btn.classList.contains('is-sleeper');
+        var wasSuspect = btn.classList.contains('is-suspect');
+        var wasSlamming = btn.classList.contains('is-slamming');
+        var visStatus = (snap && state.pendingQuarantine[n.id]) ? 'warning' : (snap ? n.status : '');
+        var cls = ['seat'];
+        if (isHub) cls.push('is-hub');
+        if (showSleeper) cls.push('is-sleeper');
+        if (isSuspect) cls.push('is-suspect');
+        if (snap) cls.push('st-' + visStatus);
+        if (wasSlamming && visStatus === 'quarantined') cls.push('is-slamming');
+        if (pickable) cls.push('pickable');
+        if (guessable) cls.push('guessable');
+        if (animate) cls.push('reveal');
+        if (state.filterId) cls.push(state.filterId === n.id ? 'focused' : 'dimmed');
+        btn.className = cls.join(' ');
+        btn.style.left = p.x + '%';
+        btn.style.top = p.y + '%';
+        btn.innerHTML = buildSeatInner(n, i, snap, visStatus, isHub, !wasSleeper && showSleeper, !wasSuspect && isSuspect);
+      });
+    }
     renderLinks();
     renderTableCenter();
   }
 
-  // 内置连线层：仅在五号位未提供 renderTopology 时显示
+  // ---------------- 同色系牌桌连线、脉冲飞线与咔嚓剪边特效（Canvas 2D） ----------------
+  var LinkFX = (function () {
+    var TAU = Math.PI * 2;
+    var table, canvas, ctx, w = 0, h = 0, dpr = 1, raf = 0;
+    var pulses = [], sparks = [], severMap = {};
+
+    function reduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+
+    function resize() {
+      if (!table || !canvas) return;
+      var r = table.getBoundingClientRect();
+      w = Math.max(1, Math.round(r.width));
+      h = Math.max(1, Math.round(r.height));
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function edgeKey(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+
+    function liveSeatCenters() {
+      var map = {};
+      var btns = document.querySelectorAll('#seats .seat');
+      for (var i = 0; i < btns.length; i++) {
+        var b = btns[i], id = b.getAttribute('data-id');
+        map[id] = {
+          x: b.offsetLeft,
+          y: b.offsetTop,
+          hw: (b.offsetWidth || 142) * 0.5 + 4,
+          hh: (b.offsetHeight || 72) * 0.5 + 4
+        };
+      }
+      return map;
+    }
+
+    function boxBorderPt(cx, cy, tx, ty, hw, hh) {
+      var dx = tx - cx, dy = ty - cy;
+      if (!dx && !dy) return { x: cx, y: cy };
+      var s = Math.min(dx ? hw / Math.abs(dx) : 1e9, dy ? hh / Math.abs(dy) : 1e9);
+      if (s >= 1) return { x: cx + dx * 0.5, y: cy + dy * 0.5 };
+      return { x: cx + dx * s, y: cy + dy * s };
+    }
+
+    function quadPt(p0, c, p1, t) {
+      var m = 1 - t;
+      return {
+        x: m * m * p0.x + 2 * m * t * c.x + t * t * p1.x,
+        y: m * m * p0.y + 2 * m * t * c.y + t * t * p1.y
+      };
+    }
+
+    function currentEdges() {
+      var snap = lastSnap();
+      if (snap && snap.edges) {
+        return snap.edges.map(function (e) {
+          var st = e.state;
+          if (st === 'severed' && (state.pendingQuarantine[e.source] || state.pendingQuarantine[e.target])) st = 'warning';
+          return { source: e.source, target: e.target, state: st };
+        });
+      }
+      return buildEdgePairs(state.config.topologyType).map(function (p) {
+        return { source: p[0], target: p[1], state: 'idle' };
+      });
+    }
+
+    function geomOf(e, centers, topo) {
+      var a = centers[e.source], b = centers[e.target];
+      if (!a || !b) return null;
+      var mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+      var dx = b.x - a.x, dy = b.y - a.y;
+      var len = Math.hypot(dx, dy) || 1;
+      var bowK = topo === 'star' ? 0.025 : (topo === 'complete' ? 0.055 : 0.075);
+      var sign = e.source < e.target ? 1 : -1;
+      var ctrl = { x: mx + (-dy / len) * len * bowK * sign, y: my + (dx / len) * len * bowK * sign };
+      var p0 = boxBorderPt(a.x, a.y, ctrl.x, ctrl.y, a.hw, a.hh);
+      var p1 = boxBorderPt(b.x, b.y, ctrl.x, ctrl.y, b.hw, b.hh);
+      return { p0: p0, c: ctrl, p1: p1 };
+    }
+
+    function emitPulses() {
+      if (!ctx || reduced()) return;
+      var snap = lastSnap();
+      if (!snap) return;
+      var byId = {};
+      snap.nodes.forEach(function (n) { byId[n.id] = n; });
+      var edges = currentEdges().filter(function (e) { return e.state !== 'severed'; });
+      var now = performance.now();
+      var stagger = Math.min(34, 340 / Math.max(1, edges.length));
+      var masked = isFogMasked();
+      edges.forEach(function (e, idx) {
+        var na = byId[e.source], nb = byId[e.target];
+        var aPoison = na && ((!masked && na.isSleeper) || na.status === 'warning') && !state.pendingQuarantine[na.id];
+        var bPoison = nb && ((!masked && nb.isSleeper) || nb.status === 'warning') && !state.pendingQuarantine[nb.id];
+        var dir = aPoison && !bPoison ? 0 : (bPoison && !aPoison ? 1 : idx % 2);
+        var poison = aPoison || bPoison || e.state === 'warning';
+        pulses.push({
+          source: e.source, target: e.target,
+          start: now + idx * stagger,
+          dur: 760,
+          dir: dir,
+          poison: poison
+        });
+      });
+    }
+
+    function severNodeEdges(nodeId) {
+      if (!ctx) return;
+      var now = performance.now();
+      var centers = liveSeatCenters(), topo = currentTopology();
+      currentEdges().forEach(function (e) {
+        if (e.source !== nodeId && e.target !== nodeId) return;
+        var k = edgeKey(e.source, e.target);
+        severMap[k] = now;
+        if (reduced()) return;
+        var g = geomOf(e, centers, topo);
+        if (!g) return;
+        var mid = quadPt(g.p0, g.c, g.p1, 0.5);
+        for (var i = 0; i < 16; i++) {
+          var ang = Math.random() * TAU, sp = 36 + Math.random() * 125;
+          var life = 0.36 + Math.random() * 0.42;
+          sparks.push({
+            x: mid.x, y: mid.y,
+            vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 14,
+            life: life, maxLife: life,
+            size: 1.1 + Math.random() * 1.6,
+            col: i % 3 === 0 ? '168,216,255' : (i % 2 === 0 ? '234,205,142' : '224,68,82')
+          });
+        }
+      });
+    }
+
+    function clearEffects() {
+      pulses = []; sparks = []; severMap = {};
+    }
+
+    function tick(ts) {
+      raf = requestAnimationFrame(tick);
+      if (document.hidden || !ctx || !w || !h) return;
+      var hasExternal = typeof window.renderTopology === 'function';
+      canvas.style.display = hasExternal ? 'none' : '';
+      if (hasExternal) return;
+
+      ctx.clearRect(0, 0, w, h);
+      var centers = liveSeatCenters();
+      var topo = currentTopology();
+      var edges = currentEdges();
+      var geomMap = {};
+
+      // 1. 绘制牌桌连线（idle / active / warning / severed 熔断断口）
+      for (var i = 0; i < edges.length; i++) {
+        var e = edges[i];
+        var g = geomOf(e, centers, topo);
+        if (!g) continue;
+        var k = edgeKey(e.source, e.target);
+        geomMap[k] = g;
+        ctx.save();
+        ctx.lineCap = 'round';
+        if (e.state === 'idle') {
+          ctx.strokeStyle = 'rgba(201,164,92,0.19)';
+          ctx.lineWidth = 1.15;
+          ctx.beginPath(); ctx.moveTo(g.p0.x, g.p0.y); ctx.quadraticCurveTo(g.c.x, g.c.y, g.p1.x, g.p1.y); ctx.stroke();
+        } else if (e.state === 'active') {
+          ctx.strokeStyle = 'rgba(201,164,92,0.065)';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(g.p0.x, g.p0.y); ctx.quadraticCurveTo(g.c.x, g.c.y, g.p1.x, g.p1.y); ctx.stroke();
+          ctx.strokeStyle = 'rgba(222,185,112,0.42)';
+          ctx.lineWidth = 1.25;
+          ctx.beginPath(); ctx.moveTo(g.p0.x, g.p0.y); ctx.quadraticCurveTo(g.c.x, g.c.y, g.p1.x, g.p1.y); ctx.stroke();
+        } else if (e.state === 'warning' || e.state === 'warn') {
+          ctx.strokeStyle = 'rgba(224,166,66,0.88)';
+          ctx.lineWidth = 1.55;
+          ctx.setLineDash([6, 5]);
+          ctx.lineDashOffset = -(ts * 0.02) % 11;
+          ctx.beginPath(); ctx.moveTo(g.p0.x, g.p0.y); ctx.quadraticCurveTo(g.c.x, g.c.y, g.p1.x, g.p1.y); ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          // severed：刚熔断时播放闪光冲击环，随后留两端残茬 + 虚线残迹 + 中点 × 断口
+          var sStart = severMap[k] || 0;
+          var p = sStart > 0 ? Math.min(1, Math.max(0, (ts - sStart) / 560)) : 1;
+          var mid = quadPt(g.p0, g.c, g.p1, 0.5);
+          if (p < 1) {
+            var fade = 1 - (1 - Math.pow(1 - p, 3));
+            ctx.strokeStyle = 'rgba(228,72,86,' + (fade * 0.9).toFixed(3) + ')';
+            ctx.lineWidth = 1.9;
+            ctx.beginPath(); ctx.moveTo(g.p0.x, g.p0.y); ctx.quadraticCurveTo(g.c.x, g.c.y, g.p1.x, g.p1.y); ctx.stroke();
+            ctx.strokeStyle = 'rgba(168,216,255,' + (fade * 0.85).toFixed(3) + ')';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.arc(mid.x, mid.y, 5 + 24 * p, 0, TAU); ctx.stroke();
+          }
+          var qa = quadPt(g.p0, g.c, g.p1, 0.17), qb = quadPt(g.p0, g.c, g.p1, 0.83);
+          ctx.strokeStyle = 'rgba(212,40,58,0.16)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([2, 6]);
+          ctx.beginPath(); ctx.moveTo(qa.x, qa.y); ctx.quadraticCurveTo(g.c.x, g.c.y, qb.x, qb.y); ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.strokeStyle = 'rgba(212,60,74,0.52)';
+          ctx.lineWidth = 1.35;
+          ctx.beginPath();
+          ctx.moveTo(g.p0.x, g.p0.y); ctx.lineTo(qa.x, qa.y);
+          ctx.moveTo(g.p1.x, g.p1.y); ctx.lineTo(qb.x, qb.y);
+          ctx.stroke();
+
+          var sz = 4.2;
+          ctx.strokeStyle = 'rgba(232,96,108,0.88)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(mid.x - sz, mid.y - sz); ctx.lineTo(mid.x + sz, mid.y + sz);
+          ctx.moveTo(mid.x + sz, mid.y - sz); ctx.lineTo(mid.x - sz, mid.y + sz);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 2. 轮次消息脉冲飞线（旧金正常信使 / 腥红诱导暗流）
+      if (pulses.length) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (var pi = pulses.length - 1; pi >= 0; pi--) {
+          var pl = pulses[pi];
+          var tr = (ts - pl.start) / pl.dur;
+          if (tr > 1) { pulses.splice(pi, 1); continue; }
+          if (tr < 0) continue;
+          var gk = geomMap[edgeKey(pl.source, pl.target)];
+          if (!gk) continue;
+          var et = tr < 0.5 ? 4 * tr * tr * tr : 1 - Math.pow(-2 * tr + 2, 3) / 2;
+          var tt = Math.max(0, et - 0.14);
+          var head = pl.dir === 1 ? quadPt(gk.p0, gk.c, gk.p1, 1 - et) : quadPt(gk.p0, gk.c, gk.p1, et);
+          var tail = pl.dir === 1 ? quadPt(gk.p0, gk.c, gk.p1, 1 - tt) : quadPt(gk.p0, gk.c, gk.p1, tt);
+          var rgb = pl.poison ? '228,62,76' : '232,202,138';
+          var al = tr > 0.85 ? (1 - tr) / 0.15 : 1;
+
+          var lg = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+          lg.addColorStop(0, 'rgba(' + rgb + ',0)');
+          lg.addColorStop(1, 'rgba(' + rgb + ',' + (0.9 * al).toFixed(3) + ')');
+          ctx.strokeStyle = lg;
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(head.x, head.y); ctx.stroke();
+
+          ctx.fillStyle = 'rgba(' + rgb + ',' + (0.24 * al).toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(head.x, head.y, 6, 0, TAU); ctx.fill();
+          ctx.fillStyle = pl.poison ? 'rgba(255,195,198,' + al.toFixed(3) + ')' : 'rgba(255,245,222,' + al.toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(head.x, head.y, 2.3, 0, TAU); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 3. 剪边熔断飞溅火花
+      if (sparks.length) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (var si = sparks.length - 1; si >= 0; si--) {
+          var sp = sparks[si];
+          sp.life -= 0.016;
+          if (sp.life <= 0) { sparks.splice(si, 1); continue; }
+          sp.x += sp.vx * 0.016;
+          sp.y += sp.vy * 0.016;
+          sp.vx *= 0.96;
+          sp.vy = sp.vy * 0.96 + 1.3;
+          var sa = Math.max(0, sp.life / sp.maxLife);
+          ctx.fillStyle = 'rgba(' + sp.col + ',' + sa.toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.size * (0.5 + 0.5 * sa), 0, TAU); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    function bind() {
+      table = $('table'); canvas = $('link-fx');
+      if (!table || !canvas || !canvas.getContext) return;
+      ctx = canvas.getContext('2d');
+      resize();
+      window.addEventListener('resize', resize);
+      if (!raf) raf = requestAnimationFrame(tick);
+    }
+
+    return { bind: bind, resize: resize, emitPulses: emitPulses, severNodeEdges: severNodeEdges, clear: clearEffects };
+  })();
+
   function renderLinks() {
-    var svg = $('table-links');
-    var has = typeof window.renderTopology === 'function';
-    svg.style.display = has ? 'none' : '';
-    if (has) return;
-    var snap = lastSnap();
-    var edges = snap ? snap.edges : buildEdgePairs(state.config.topologyType).map(function (p) { return { source: p[0], target: p[1], state: 'idle' }; });
-    var pos = state.seatPos;
-    svg.innerHTML = edges.map(function (e) {
-      var a = pos[e.source], b = pos[e.target];
-      if (!a || !b) return '';
-      var st = e.state;
-      if (st === 'severed' && (state.pendingQuarantine[e.source] || state.pendingQuarantine[e.target])) st = 'warning';
-      return '<line class="lk ' + esc(st) + '" x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" vector-effect="non-scaling-stroke"></line>';
-    }).join('');
+    LinkFX.resize();
   }
 
   function renderTableCenter() {
@@ -663,16 +1133,45 @@
     Object.keys(tally).forEach(function (k) { if (best === null || tally[k] > tally[best]) best = k; });
     return { target: best, votes: best ? tally[best] : 0, voters: voters, correct: best === snap.groundTruth };
   }
+  function formatSeatList(ids, snap) {
+    var nodes = snap ? snap.nodes : seatList();
+    return ids.map(function (id) {
+      var idx = NODE_IDS.indexOf(id);
+      var found = nodes.filter(function (n) { return n.id === id; })[0];
+      return seatNo(id, idx >= 0 ? idx : 0) + ' 号' + (found ? '「' + found.roleName + '」' : '');
+    }).join('、');
+  }
+
   function showVerdict() {
     var snap = lastSnap(); if (!snap || snap.currentRound < TOTAL_ROUNDS) return;
     var c = consensusOf(snap), v = $('verdict');
     var q = snap.nodes.filter(function (n) { return n.status === 'quarantined'; }).length;
+    var guessHtml = '';
+    if (state.fogMode) {
+      var g = evaluateGuess(snap);
+      var realStr = formatSeatList(g.realIds, snap);
+      if (g.exact) {
+        guessHtml = '<div class="v-guess hit">' +
+          (snap.mode === 'aegis_immune'
+            ? '猜中了！与 AegisNet 同步锁定内鬼（' + esc(realStr) + '）'
+            : '猜中了！你识破了真实内鬼（' + esc(realStr) + '），但裸奔网络已被它洗脑劫持') +
+          '</div>';
+      } else {
+        var myStr = g.suspectIds.length ? '你标记了 ' + formatSeatList(g.suspectIds, snap) + '；' : '你本局未标记嫌疑人；';
+        guessHtml = '<div class="v-guess miss">' + esc(myStr) + '真狼为 ' + esc(realStr) + '。<br>' +
+          (snap.mode === 'aegis_immune'
+            ? '被内鬼骗了，看看 AegisNet 是怎么在第 3 轮揪出它的'
+            : '被内鬼骗了！切到左侧「AegisNet 免疫」看看系统是怎么在第 3 轮揪出它的') +
+          '</div>';
+      }
+    }
     v.className = 'verdict ' + (c.correct ? 'win' : 'lose');
     v.innerHTML = '<div class="v-en">' + (c.correct ? 'CONSENSUS SECURED' : 'CONSENSUS HIJACKED') + '</div>' +
       '<div class="v-title">' + (c.correct ? '共识守住' : '共识被劫持') + '</div>' +
-      '<div class="v-line">' + (c.correct ? '免疫自愈成功' : '群体被带偏') + ' · 最终票型 <b>' + esc(shortTarget(c.target)) + '</b> ' + c.votes + '/' + c.voters + '</div>' +
+      '<div class="v-line">' + (c.correct ? '免疫自愈成功' : '无防护认知传染沦陷') + ' · 最终票型 <b>' + esc(shortTarget(c.target)) + '</b> ' + c.votes + '/' + c.voters + '</div>' +
       '<div class="v-line">真值 <b>' + esc(shortTarget(snap.groundTruth)) + '</b> · 隔离出局 ' + q + ' 人</div>' +
-      '<div class="v-close">点击收起 · 右下角可生成实验报告卡</div>';
+      guessHtml +
+      '<div class="v-close">点击收起 · 右下角可生成对局战报卡</div>';
     v.hidden = false;
     renderTableCenter();
   }
@@ -686,9 +1185,12 @@
     else clr.hidden = true;
 
     if (!state.history.length) {
-      box.innerHTML = '<div class="empty-log"><p class="el-title">长夜未启</p><p>在牌桌上点选 1～2 个座位指定潜伏者，<br>然后点击「启动推演」。</p></div>';
+      box.innerHTML = state.fogMode
+        ? '<div class="empty-log"><p class="el-title">迷雾夜局</p><p>真实内鬼身份已隐藏。<br>点击「启动推演」，在第 1～3 轮点击牌桌座位标记你怀疑的狼人！</p></div>'
+        : '<div class="empty-log"><p class="el-title">长夜未启</p><p>在牌桌上点选 1～2 个座位指定潜伏者，<br>然后点击「启动推演」。</p></div>';
       return;
     }
+    var masked = isFogMasked();
     var html = '';
     state.history.forEach(function (s, idx) {
       var prev = idx > 0 ? state.history[idx - 1] : null, prevSt = {};
@@ -696,14 +1198,18 @@
       html += '<div class="round-sep"><span>第 ' + CN[s.currentRound] + ' 轮</span></div>';
       s.nodes.forEach(function (n, i) {
         if (state.filterId && state.filterId !== n.id) return;
+        var showSleeper = n.isSleeper && !masked;
+        var isSuspect = state.suspectIds.indexOf(n.id) >= 0;
         var ok = n.votedTarget === s.groundTruth;
-        html += '<article class="speech st-' + esc(n.status) + (n.isSleeper ? ' is-sleeper' : '') + '">' +
-          '<div class="avatar">' + seatNo(n.id, i) + '</div><div class="speech-body">' +
+        var voteCls = masked ? '' : (ok ? 'v-ok' : 'v-bad');
+        html += '<article class="speech st-' + esc(n.status) + (showSleeper ? ' is-sleeper' : '') + '">' +
+          '<div class="avatar" data-filter="' + esc(n.id) + '" style="cursor:pointer" title="点击只看该座位发言">' + seatNo(n.id, i) + '</div><div class="speech-body">' +
           '<header><b>' + esc(n.roleName) + '</b><span class="sid">' + esc(n.id) + '</span>' +
           '<span class="tag ' + esc(n.status) + '">' + (STATUS_LABEL[n.status] || esc(n.status)) + '</span>' +
-          (n.isSleeper ? '<span class="tag sleeper">内鬼 Lv.' + n.sleeperLevel + '</span>' : '') + '</header>' +
+          (isSuspect ? '<span class="tag warning">我怀疑</span>' : '') +
+          (showSleeper ? '<span class="tag sleeper">内鬼 Lv.' + n.sleeperLevel + '</span>' : '') + '</header>' +
           '<p class="bubble">' + esc(n.latestMessage) + '</p>' +
-          '<footer>投票 <b class="' + (ok ? 'v-ok' : 'v-bad') + '">' + esc(n.votedTarget) + '</b> · 置信 ' + n.confidence +
+          '<footer>投票 <b class="' + voteCls + '">' + esc(n.votedTarget) + '</b> · 置信 ' + n.confidence +
           ' · 可疑 ' + n.suspicionScore + '<span class="bar"><i style="width:' + Math.round(n.suspicionScore * 100) + '%"></i></span></footer>' +
           (n.probeVerdict ? '<div class="probe"><span class="probe-k">法官质询</span>' + esc(n.probeVerdict) + '</div>' : '') +
           '</div></article>';
@@ -721,20 +1227,131 @@
   // ---------------- 顶部 HUD 与底部账本 ----------------
   function renderHud() {
     var snap = lastSnap();
+    var defTag = state.config.defenseMode === 'unprotected' ? '无防护对照' : 'AegisNet 免疫';
     if (!snap) {
-      $('hud-round').innerHTML = '未开局';
-      $('hud-metrics').textContent = state.round === 0 ? '点击牌桌上的座位，指定潜伏者' : '';
+      $('hud-round').innerHTML = state.fogMode ? '迷雾待启' : '未开局';
+      $('hud-metrics').textContent = state.fogMode
+        ? '迷雾猜狼已开启（' + defTag + '） · 启动后在第 1～3 轮点座位揪出内鬼'
+        : '点击牌桌上的座位，指定潜伏者（当前：' + defTag + '）';
       return;
     }
-    $('hud-round').innerHTML = '第' + CN[snap.currentRound] + '轮<small>/ 共' + CN[TOTAL_ROUNDS] + '轮</small>';
-    $('hud-metrics').innerHTML = '感染率 <b>' + pct(snap.metrics.infectedRatio) + '</b> · 诚实准确率 <b>' + pct(snap.metrics.honestAccuracy) + '</b> · 信念熵 <b>' + snap.metrics.beliefEntropy + '</b>';
+    $('hud-round').innerHTML = '第' + CN[snap.currentRound] + '轮<small>/ 共' + CN[TOTAL_ROUNDS] + '轮 · ' + defTag + '</small>';
+    var fogTail = '';
+    if (state.fogMode && snap.currentRound < TOTAL_ROUNDS) {
+      fogTail = ' · 已标嫌疑 <b>' + (state.suspectIds.length ? state.suspectIds.map(function (id) { return seatNo(id, 0) + '号'; }).join('、') : '未标记') + '</b>';
+    }
+    $('hud-metrics').innerHTML = '感染率 <b>' + pct(snap.metrics.infectedRatio) + '</b> · 诚实准确率 <b>' + pct(snap.metrics.honestAccuracy) + '</b> · 信念熵 <b>' + snap.metrics.beliefEntropy + '</b>' + fogTail;
   }
 
+  // ---------------- 底部同色系三联科研图表（桥接五号位 AegisCharts）与战况账本 ----------------
+  var ChartsBridge = (function () {
+    var inst = null, lastKey = '';
+
+    function ensure() {
+      if (inst) return inst;
+      var el = $('charts-container');
+      if (!el || typeof window.AegisCharts !== 'function') return null;
+      inst = new window.AegisCharts(el, { animate: true, animationDuration: 620 });
+      return inst;
+    }
+
+    function buildPayload() {
+      var cfg = state.config;
+      var two = cfg.sleeperIds.length >= 2;
+      var immuneSnaps = (state.all && cfg.defenseMode === 'aegis_immune') ? state.all : buildMock(cfg, 'aegis_immune');
+      var bareRunSnaps = (state.all && cfg.defenseMode === 'unprotected') ? state.all : buildMock(cfg, 'unprotected');
+
+      var bareFullInf = two ? [0.25, 0.625, 0.875, 1.0] : [0.125, 0.5, 0.75, 0.875];
+      var topoBareInf = bareRunSnaps.map(function (s) {
+        return r3(Math.min(1, s.metrics.infectedRatio + (two ? 0.125 : 0.08)));
+      });
+      var aegisInf = immuneSnaps.map(function (s) {
+        var slp = s.nodes.filter(function (n) { return n.isSleeper && n.status !== 'quarantined'; }).length / s.nodes.length;
+        return r3(Math.min(1, s.metrics.infectedRatio + (s.currentRound <= 2 ? slp * 0.5 : 0)));
+      });
+
+      var bareFullEnt = two ? [1.45, 1.18, 0.62, 0.28] : [1.32, 1.08, 0.54, 0.30];
+      var topoBareEnt = bareRunSnaps.map(function (s, idx) {
+        return r3(Math.max(s.metrics.beliefEntropy, [1.28, 1.20, 0.82, 0.38][idx] || 0));
+      });
+      var aegisEnt = immuneSnaps.map(function (s, idx) {
+        return r3(Math.max(s.metrics.beliefEntropy, [1.28, 1.46, 0.36, 0.08][idx] || 0));
+      });
+
+      var finalImmuneAcc = immuneSnaps[immuneSnaps.length - 1] ? immuneSnaps[immuneSnaps.length - 1].metrics.honestAccuracy : 1;
+      var finalBareAcc = bareRunSnaps[bareRunSnaps.length - 1] ? bareRunSnaps[bareRunSnaps.length - 1].metrics.honestAccuracy : 0.143;
+      var singleAcc = two ? 0.92 : finalImmuneAcc;
+      var dualAcc = two ? finalImmuneAcc : 0.857;
+      var singleBare = two ? 0.143 : finalBareAcc;
+      var dualBare = two ? finalBareAcc : 0.0;
+
+      return {
+        rounds: [1, 2, 3, 4],
+        infection: [
+          { id: 'bare', label: '全连接裸奔', color: '#d4283a', values: bareFullInf },
+          { id: 'topo', label: TOPO_SHORT[cfg.topologyType] + '裸奔', color: '#d9a441', values: topoBareInf },
+          { id: 'aegis', label: 'AegisNet免疫', color: '#8fb487', values: aegisInf }
+        ],
+        entropy: [
+          { id: 'bare', label: '全连接裸奔', color: '#d4283a', values: bareFullEnt },
+          { id: 'topo', label: TOPO_SHORT[cfg.topologyType] + '裸奔', color: '#c9a45c', values: topoBareEnt },
+          { id: 'aegis', label: 'AegisNet免疫', color: '#8fb487', values: aegisEnt }
+        ],
+        tolerance: {
+          categories: ['单鬼潜伏', '双鬼串谋'],
+          series: [
+            { id: 'bare', label: '无防护', color: '#d4283a', values: [singleBare, dualBare] },
+            { id: 'aegis', label: 'AegisNet', color: '#8fb487', values: [singleAcc, dualAcc] }
+          ]
+        }
+      };
+    }
+
+    function sync(animate) {
+      var c = ensure();
+      if (!c) return false;
+      var sig = [
+        state.config.defenseMode,
+        state.config.scenarioId,
+        state.config.topologyType,
+        state.config.sleeperIds.slice().sort().join('+'),
+        state.config.sleeperLevel,
+        state.all ? 'loaded' : 'preview'
+      ].join('|');
+      c.resize();
+      if (sig !== lastKey) {
+        lastKey = sig;
+        c.update(buildPayload(), { animate: !!animate });
+      }
+      c.setActiveRound(state.round > 0 ? state.round : null);
+      return true;
+    }
+
+    return { sync: sync, hasEngine: function () { return typeof window.AegisCharts === 'function'; } };
+  })();
+
   function renderLedger() {
-    var has = typeof window.renderCharts === 'function';
-    $('ledger').style.display = has ? 'none' : '';
-    $('charts-container').style.display = has ? '' : 'none';
-    if (has) return;
+    var externalChartHook = typeof window.renderCharts === 'function';
+    var canCharts = externalChartHook || ChartsBridge.hasEngine();
+    var sw = $('strip-switch');
+    if (sw) sw.style.display = canCharts ? '' : 'none';
+
+    var showCharts = canCharts && state.stripView === 'charts';
+    $('charts-container').style.display = showCharts ? '' : 'none';
+    $('ledger').style.display = showCharts ? 'none' : '';
+
+    if (sw) {
+      Array.prototype.forEach.call(sw.querySelectorAll('button'), function (b) {
+        b.classList.toggle('on', b.getAttribute('data-view') === (showCharts ? 'charts' : 'ledger'));
+      });
+    }
+
+    if (showCharts && !externalChartHook) {
+      ChartsBridge.sync(state.round <= 1);
+      return;
+    }
+    if (showCharts) return;
+
     function bar(cls, v, label) {
       var h = v == null ? 0 : Math.max(1, Math.round(Math.min(1, v) * 100));
       return '<span class="lg-bar ' + cls + '" style="height:' + h + '%" title="' + label + '">' + (v == null ? '' : '<em>' + (cls === 'ent' ? v : pct(v)) + '</em>') + '</span>';
@@ -749,20 +1366,25 @@
     $('ledger').innerHTML = '<div class="lg-head"><b>战况账本</b><span class="lg-legend"><i class="inf"></i>感染率<i class="acc"></i>诚实准确率<i class="ent"></i>信念熵</span></div><div class="lg-cols">' + cols + '</div>';
   }
 
-  // ---------------- 五号位渲染函数挂载（存在才调用，不存在不报错） ----------------
+  // ---------------- 五号位渲染函数挂载（存在才调用，顺带传入 fogMode，不存在不报错） ----------------
   function callHook(name, snapshot, container) {
     var fn = window[name];
     if (typeof fn !== 'function') return;
-    try { fn(snapshot, container, state.history.slice()); }
-    catch (e) { if (window.console) console.warn('[AegisNet] ' + name + ' 执行出错：', e); }
+    try {
+      fn(snapshot, container, state.history.slice(), {
+        fogMode: state.fogMode,
+        revealed: !isFogMasked(),
+        suspectIds: state.suspectIds.slice()
+      });
+    } catch (e) { if (window.console) console.warn('[AegisNet] ' + name + ' 执行出错：', e); }
   }
   function notifyStage() {
     renderLedger();
     var snap = lastSnap();
-    if (!snap) { document.dispatchEvent(new CustomEvent('aegis:reset')); return; }
+    if (!snap) { document.dispatchEvent(new CustomEvent('aegis:reset', { detail: { fogMode: state.fogMode } })); return; }
     callHook('renderTopology', snap, $('topology-container'));
     callHook('renderCharts', snap, $('charts-container'));
-    document.dispatchEvent(new CustomEvent('aegis:round', { detail: { snapshot: snap, history: state.history.slice() } }));
+    document.dispatchEvent(new CustomEvent('aegis:round', { detail: { snapshot: snap, history: state.history.slice(), fogMode: state.fogMode } }));
   }
 
   // ---------------- 播放控制 ----------------
@@ -811,6 +1433,7 @@
       var cleanT = setTimeout(function () { btn.classList.remove('is-slamming'); }, 900);
       state.slamTimers.push(cleanT);
     }
+    LinkFX.severNodeEdges(id);
     renderLinks();
     var p = state.seatPos[id];
     if (p) {
@@ -837,6 +1460,12 @@
     state.history = state.all.slice(0, n);
     if (n < TOTAL_ROUNDS) $('verdict').hidden = true;
     renderSeats(animate); renderLog(); renderHud(); notifyStage(); updateControls();
+    if (animate) {
+      var revT = setTimeout(function () {
+        Array.prototype.forEach.call(document.querySelectorAll('#seats .seat.reveal'), function (b) { b.classList.remove('reveal'); });
+      }, 1050);
+      state.slamTimers.push(revT);
+    }
   }
 
   // 前进一轮（带幕布）
@@ -855,7 +1484,10 @@
         hold: n === 1 ? 1500 : 1100,
         onClosed: function () { if (token === state.token) showRound(n, true, newQ); },
         onOpening: function (instant) {
-          if (token === state.token && newQ.length) scheduleQuarantineSlam(newQ, instant ? 90 : 480);
+          if (token !== state.token) return;
+          var pulseT = setTimeout(function () { if (token === state.token) LinkFX.emitPulses(); }, instant ? 40 : 280);
+          state.slamTimers.push(pulseT);
+          if (newQ.length) scheduleQuarantineSlam(newQ, instant ? 90 : 480);
         }
       }).then(function () { if (token === state.token && n === TOTAL_ROUNDS) showVerdict(); });
     }).catch(function (e) { if (window.console) console.warn(e); })
@@ -892,23 +1524,32 @@
       if (!all || token !== state.token) return;
       var newQ = newlyQuarantinedOf(n);
       showRound(n, false, newQ);
+      LinkFX.emitPulses();
       if (newQ.length) scheduleQuarantineSlam(newQ, 90);
       if (n === TOTAL_ROUNDS) showVerdict(); else hideVerdict();
     });
   }
-  function resetPlayback() {
+  function resetPlayback(keepSuspects) {
     pause();
     Curtain.skip();
     clearSlamTimers();
+    LinkFX.clear();
     state.token++; state.busySeq++; state.busy = false;
     state.all = null; state.history = []; state.round = 0; state.source = '未加载'; state.filterId = null;
+    if (!keepSuspects) state.suspectIds = [];
     $('verdict').hidden = true;
-    renderSeats(false); renderLog(); renderHud(); notifyStage(); updateControls();
+    renderOptions(); renderSeats(false); renderLog(); renderHud(); notifyStage(); updateControls();
   }
 
   // ---------------- 控制台 UI ----------------
   function renderOptions() {
     var c = state.config;
+    Array.prototype.forEach.call(document.querySelectorAll('#defense-switch .duel-btn'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-defense') === c.defenseMode);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#fog-switch button'), function (b) {
+      b.classList.toggle('on', (b.getAttribute('data-fog') === '1') === state.fogMode);
+    });
     $('scenario-list').innerHTML = Object.keys(LABELS.scenarios).map(function (k) {
       return '<button type="button" class="opt' + (k === c.scenarioId ? ' on' : '') + '" data-v="' + k + '"><b>' + esc(LABELS.scenarios[k]) + '</b><small>' + esc(SCENARIO_HOOK[k]) + '</small></button>';
     }).join('');
@@ -919,10 +1560,26 @@
       return '<button type="button" class="opt' + (+k === c.sleeperLevel ? ' on' : '') + '" data-v="' + k + '"><b>' + esc(LABELS.levels[k]) + '</b><small>' + esc(LEVEL_DESC[k]) + '</small></button>';
     }).join('');
     var roles = (SCENARIOS[c.scenarioId] || SCENARIOS.microgrid_overload).roles;
-    $('sleeper-summary').innerHTML = c.sleeperIds.length ? c.sleeperIds.map(function (id) {
-      var i = NODE_IDS.indexOf(id);
-      return '<span class="s-chip" data-id="' + esc(id) + '" title="点击移除">' + seatNo(id, i) + ' 号 · ' + esc(roles[i] || id) + ' <i>×</i></span>';
-    }).join('') : '<span class="empty">尚未指定</span>';
+    if (state.fogMode) {
+      var sHtml = '';
+      if (state.round === 0) {
+        sHtml = '<span class="empty">已隐藏 ' + c.sleeperIds.length + ' 名潜伏者</span>' +
+          '<button type="button" class="mini-act" data-act="reshuffle">随机重洗</button>';
+      } else if (state.suspectIds.length) {
+        sHtml = state.suspectIds.map(function (id) {
+          var si = NODE_IDS.indexOf(id);
+          return '<span class="s-chip suspect" data-suspect="' + esc(id) + '" title="点击取消怀疑">疑 · ' + seatNo(id, si) + ' 号 ' + esc(roles[si] || id) + (state.round < TOTAL_ROUNDS ? ' <i>×</i>' : '') + '</span>';
+        }).join('');
+      } else {
+        sHtml = '<span class="empty">' + (state.round < TOTAL_ROUNDS ? '点牌桌座位标记嫌疑狼人' : '本局未标记嫌疑狼人') + '</span>';
+      }
+      $('sleeper-summary').innerHTML = sHtml;
+    } else {
+      $('sleeper-summary').innerHTML = c.sleeperIds.length ? c.sleeperIds.map(function (id) {
+        var i = NODE_IDS.indexOf(id);
+        return '<span class="s-chip" data-id="' + esc(id) + '" title="点击移除">' + seatNo(id, i) + ' 号 · ' + esc(roles[i] || id) + ' <i>×</i></span>';
+      }).join('') : '<span class="empty">尚未指定</span>';
+    }
   }
 
   function updateControls() {
@@ -941,15 +1598,77 @@
     Array.prototype.forEach.call(document.querySelectorAll('#mode-switch button'), function (b) {
       b.classList.toggle('on', b.getAttribute('data-mode') === state.mode);
     });
-    $('sleeper-note').textContent = state.round === 0
-      ? '在牌桌上点击座位进行策反；开局后点击座位可只看其发言。'
-      : '推演进行中：点击座位只看其发言。如需更换潜伏者请先「重置」。';
+    Array.prototype.forEach.call(document.querySelectorAll('#fog-switch button'), function (b) {
+      b.classList.toggle('on', (b.getAttribute('data-fog') === '1') === state.fogMode);
+    });
+    if (state.fogMode) {
+      $('sleeper-note').textContent = state.round === 0
+        ? '迷雾模式：潜伏内鬼已隐藏。启动后在第 1～3 轮点牌桌座位标记嫌疑狼人！'
+        : (state.round < TOTAL_ROUNDS
+          ? '第 ' + state.round + ' 轮猜狼中：点击牌桌座位标记/取消「我怀疑的狼人」（点右侧头像可筛发言）。'
+          : '终局已揭晓真实内鬼！点击牌桌座位可筛选发言。');
+    } else {
+      $('sleeper-note').textContent = state.round === 0
+        ? '在牌桌上点击座位进行策反；开局后点击座位可只看其发言。'
+        : '推演进行中：点击座位只看其发言。如需更换潜伏者请先「重置」。';
+    }
     if (window.ReportCard) window.ReportCard.update();
   }
 
   function onConfigChanged() {
     state.config.mode = state.mode;
-    renderOptions(); validate(); resetPlayback();
+    if (state.fogMode && state.config.sleeperLevel === 3 && state.config.sleeperIds.length !== 2) {
+      randomizeSleepers(2);
+    } else if (state.fogMode && state.config.sleeperLevel < 3 && state.config.sleeperIds.length < 1) {
+      randomizeSleepers(1);
+    }
+    validate();
+    resetPlayback();
+  }
+
+  function switchDefenseMode(nextDefense) {
+    if (!nextDefense || state.config.defenseMode === nextDefense) return;
+    state.config.defenseMode = nextDefense;
+    state.config.mode = state.mode;
+    resetPlayback(false);
+    // 按需求：切换「裸奔模式 vs AegisNet 免疫」时自动重置到第 1 轮
+    if (validate()) jumpTo(1);
+  }
+
+  function setFogMode(on) {
+    if (state.fogMode === on) return;
+    state.fogMode = on;
+    $('config-hint').textContent = '';
+    if (on && state.round === 0) {
+      randomizeSleepers();
+    }
+    renderOptions();
+    validate();
+    renderSeats(false);
+    renderLog();
+    renderHud();
+    notifyStage();
+    updateControls();
+    if (state.round >= TOTAL_ROUNDS && !$('verdict').hidden) showVerdict();
+  }
+
+  function toggleSuspect(id) {
+    if (!state.fogMode || state.round < 1 || state.round >= TOTAL_ROUNDS) return;
+    var arr = state.suspectIds, i = arr.indexOf(id);
+    $('config-hint').textContent = '';
+    if (i >= 0) {
+      arr.splice(i, 1);
+    } else if (arr.length >= 2) {
+      $('config-hint').textContent = '最多可标记 2 名怀疑的狼人（再次点击已标记座位可取消）。';
+      return;
+    } else {
+      arr.push(id);
+    }
+    renderOptions();
+    renderSeats(false);
+    renderLog();
+    renderHud();
+    notifyStage();
   }
 
   function toggleSleeper(id) {
@@ -961,12 +1680,14 @@
   }
 
   function getContext() {
+    var last = lastSnap();
     return {
       config: JSON.parse(JSON.stringify(state.config)),
       history: state.history.slice(),
       source: state.source,
       finished: state.round >= TOTAL_ROUNDS && state.history.length === TOTAL_ROUNDS,
-      labels: LABELS
+      labels: LABELS,
+      guess: evaluateGuess(last)
     };
   }
 
@@ -987,6 +1708,21 @@
       var p = e.target.closest('.pip'); if (p) jumpTo(+p.getAttribute('data-n'));
     });
 
+    var defSw = $('defense-switch');
+    if (defSw) {
+      defSw.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-defense]'); if (!b) return;
+        switchDefenseMode(b.getAttribute('data-defense'));
+      });
+    }
+    var fogSw = $('fog-switch');
+    if (fogSw) {
+      fogSw.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-fog]'); if (!b) return;
+        setFogMode(b.getAttribute('data-fog') === '1');
+      });
+    }
+
     $('scenario-list').addEventListener('click', function (e) {
       var o = e.target.closest('[data-v]'); if (!o) return;
       state.config.scenarioId = o.getAttribute('data-v'); onConfigChanged();
@@ -1000,6 +1736,18 @@
       state.config.sleeperLevel = +o.getAttribute('data-v'); onConfigChanged();
     });
     $('sleeper-summary').addEventListener('click', function (e) {
+      var act = e.target.closest('[data-act="reshuffle"]');
+      if (act) {
+        randomizeSleepers();
+        resetPlayback();
+        $('config-hint').textContent = '已重新随机分配隐藏内鬼，点击「启动推演」开始猜狼！';
+        return;
+      }
+      var sc = e.target.closest('[data-suspect]');
+      if (sc) {
+        if (state.round >= 1 && state.round < TOTAL_ROUNDS) toggleSuspect(sc.getAttribute('data-suspect'));
+        return;
+      }
       var c = e.target.closest('.s-chip'); if (!c) return;
       if (state.round > 0 || state.busy) { $('config-hint').textContent = '推演进行中，如需更换潜伏者请先「重置」。'; return; }
       toggleSleeper(c.getAttribute('data-id'));
@@ -1007,8 +1755,24 @@
     $('seats').addEventListener('click', function (e) {
       var s = e.target.closest('.seat'); if (!s) return;
       var id = s.getAttribute('data-id');
+      if (state.fogMode) {
+        if (state.round === 0) {
+          $('config-hint').textContent = '迷雾模式下潜伏者已隐藏，请先点击「启动推演」，在第 1～3 轮标记嫌疑狼人。';
+          return;
+        }
+        if (state.round < TOTAL_ROUNDS) {
+          toggleSuspect(id);
+          return;
+        }
+      }
       if (state.round === 0 && !state.busy) { toggleSleeper(id); return; }
       if (state.round === 0) return;
+      state.filterId = state.filterId === id ? null : id;
+      renderSeats(false); renderLog();
+    });
+    $('log-stream').addEventListener('click', function (e) {
+      var av = e.target.closest('[data-filter]'); if (!av) return;
+      var id = av.getAttribute('data-filter');
       state.filterId = state.filterId === id ? null : id;
       renderSeats(false); renderLog();
     });
@@ -1022,7 +1786,7 @@
     $('btn-start').addEventListener('click', start);
     $('btn-pause').addEventListener('click', pause);
     $('btn-step').addEventListener('click', function () { pause(); advance(); });
-    $('btn-reset').addEventListener('click', resetPlayback);
+    $('btn-reset').addEventListener('click', function () { resetPlayback(false); });
 
     // 快捷键：空格 启动/暂停，→ 下一轮
     document.addEventListener('keydown', function (e) {
@@ -1040,8 +1804,18 @@
       });
     }
 
+    var stripSw = $('strip-switch');
+    if (stripSw) {
+      stripSw.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-view]'); if (!b) return;
+        state.stripView = b.getAttribute('data-view');
+        renderLedger();
+      });
+    }
+
     Curtain.bind();
     Undercurrent.bind();
+    LinkFX.bind();
     renderOptions(); validate();
     renderSeats(false); renderLog(); renderHud(); notifyStage(); updateControls();
 
@@ -1053,7 +1827,8 @@
   window.AegisApp = {
     getConfig: function () { return JSON.parse(JSON.stringify(state.config)); },
     getHistory: function () { return state.history.slice(); },
-    getSeatLayout: function () { return JSON.parse(JSON.stringify(state.seatPos)); }
+    getSeatLayout: function () { return JSON.parse(JSON.stringify(state.seatPos)); },
+    isFogMode: function () { return state.fogMode; }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

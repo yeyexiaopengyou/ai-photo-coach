@@ -43,13 +43,14 @@
   .hud-round small { font-size:11px; letter-spacing:.15em; color:var(--faint); margin-left:6px; }
   .hud-metrics { font-size:11px; color:var(--dim); letter-spacing:.06em; margin-top:4px; }
   .hud-metrics b { color:var(--bone); font-weight:600; }
-  #mode-switch { justify-self:end; }
+  .topbar-actions { justify-self:end; display:flex; align-items:center; gap:10px; }
   .seg { display:inline-flex; border:1px solid var(--line2); background:rgba(0,0,0,.22); }
-  .seg button { position:relative; background:transparent; border:0; padding:6px 13px; cursor:pointer; color:var(--dim); font-size:12px; letter-spacing:.04em; transition:color .24s var(--ease-out), background .28s var(--ease-out), box-shadow .28s var(--ease-out), transform .16s var(--ease-out); }
+  .seg button { position:relative; background:transparent; border:0; padding:6px 11px; cursor:pointer; color:var(--dim); font-size:12px; letter-spacing:.04em; white-space:nowrap; transition:color .24s var(--ease-out), background .28s var(--ease-out), box-shadow .28s var(--ease-out), transform .16s var(--ease-out); }
   .seg button + button { border-left:1px solid var(--line); }
   .seg button:hover:not(.on) { color:var(--gold2); background:rgba(201,164,92,.08); }
   .seg button:active { transform:translateY(1px); }
   .seg button.on { background:linear-gradient(180deg,#96101d,#5c0810); color:#f6ead2; box-shadow:inset 0 1px 0 rgba(255,220,170,.16), inset 0 -2px 6px rgba(0,0,0,.35); }
+  .seg.fog-seg button[data-fog="1"].on { background:linear-gradient(180deg,#9c6b1c,#593a0a); color:#fff3d6; box-shadow:inset 0 1px 0 rgba(255,235,185,.24), 0 0 14px rgba(217,164,65,.28); }
 
   /* ---------- 三栏 ---------- */
   #workspace { display:grid; grid-template-columns:286px minmax(0,1fr) 368px; min-height:0; }
@@ -57,7 +58,24 @@
   #control-panel { border-right:1px solid var(--line); padding:14px 16px 20px; }
   #log-panel { border-left:1px solid var(--line); display:flex; flex-direction:column; }
 
-  .block { margin-bottom:18px; }
+  .block { margin-bottom:15px; }
+  .duel-switch { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .duel-btn { position:relative; text-align:left; padding:8px 9px 7px; background:rgba(255,255,255,.015); border:1px solid var(--line); cursor:pointer; transition:border-color .24s var(--ease-out), background .24s var(--ease-out), transform .18s var(--ease-out), box-shadow .24s var(--ease-out); }
+  .duel-btn::before { content:""; position:absolute; left:-1px; right:-1px; top:-1px; height:2px; background:transparent; transition:background .24s var(--ease-out); }
+  .duel-btn:hover { border-color:var(--line2); transform:translateY(-1px); }
+  .duel-btn:active { transform:translateY(1px) scale(.985); transition-duration:.09s; }
+  .duel-btn b { display:block; font:600 12.5px var(--serif); letter-spacing:.04em; color:var(--bone); }
+  .duel-btn small { display:block; font-size:10.5px; color:var(--dim); margin-top:2px; line-height:1.3; }
+  .duel-btn.bare.on { border-color:rgba(212,40,58,.68); background:linear-gradient(180deg,rgba(163,18,31,.26),rgba(163,18,31,.05)); box-shadow:0 0 16px rgba(163,18,31,.2); }
+  .duel-btn.bare.on::before { background:var(--blood2); }
+  .duel-btn.bare.on b { color:#ffd6d6; }
+  .duel-btn.immune.on { border-color:rgba(143,180,135,.68); background:linear-gradient(180deg,rgba(92,140,86,.24),rgba(92,140,86,.04)); box-shadow:0 0 16px rgba(143,180,135,.16); }
+  .duel-btn.immune.on::before { background:var(--ok); }
+  .duel-btn.immune.on b { color:#d9f0d4; }
+  .s-chip.suspect { border-color:rgba(217,164,65,.62); background:rgba(217,164,65,.15); color:#f7e2b4; }
+  .mini-act { border:1px dashed var(--line2); background:rgba(201,164,92,.07); color:var(--gold2); padding:3px 9px; font-size:11.5px; cursor:pointer; transition:border-color .2s var(--ease-out), background .2s var(--ease-out), transform .14s var(--ease-out); }
+  .mini-act:hover { border-color:var(--gold); background:rgba(201,164,92,.15); }
+  .mini-act:active { transform:scale(.97); }
   .block-title { display:flex; align-items:baseline; gap:8px; margin:0 0 9px; font:600 14px var(--serif); letter-spacing:.12em; color:var(--bone); }
   .block-title i { font-style:normal; color:var(--blood2); font-size:13px; }
   .block-title span { margin-left:auto; font:400 11px var(--sans); color:var(--faint); letter-spacing:.04em; }
@@ -95,26 +113,35 @@
       radial-gradient(ellipse at 50% 38%, rgba(46,20,20,.84) 0%, rgba(26,12,12,.88) 58%, rgba(15,7,7,.93) 100%);
     border:1px solid rgba(201,164,92,.28);
     box-shadow:0 0 0 7px rgba(74,6,13,.42), 0 0 0 8px rgba(201,164,92,.14), inset 0 0 70px rgba(0,0,0,.82), 0 30px 70px rgba(0,0,0,.6); }
-  #table-links { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; }
+  #table-links, #link-fx { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; }
   .lk { stroke-width:1.2; fill:none; transition:stroke .4s, opacity .4s; }
   .lk.idle { stroke:rgba(201,164,92,.16); }
   .lk.active { stroke:rgba(201,164,92,.38); }
   .lk.warning { stroke:var(--warn); stroke-dasharray:6 5; opacity:.85; }
   .lk.severed { stroke:var(--blood2); stroke-dasharray:2 8; opacity:.5; }
   #topology-container { position:absolute; inset:0; z-index:2; pointer-events:none; }
-  .table-center { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:2; width:34%; text-align:center; pointer-events:none; }
+  .table-center { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:2; width:34%; text-align:center; pointer-events:none; transition:top .56s var(--ease-out), opacity .3s var(--ease-out); }
+  #table.is-star .table-center { top:22.5%; }
   .tc-big { font:600 30px/1.2 var(--serif); letter-spacing:.35em; color:rgba(230,201,139,.16); }
-  .tc-small { margin-top:8px; font-size:12px; color:var(--dim); letter-spacing:.08em; }
+  #table.is-star .tc-big { font-size:24px; }
+  .tc-small { margin-top:6px; font-size:12px; color:var(--dim); letter-spacing:.08em; }
   #seats { position:absolute; inset:0; z-index:3; pointer-events:none; }
   .seat { pointer-events:auto; position:absolute; width:142px; transform:translate(-50%,-50%); text-align:left; cursor:pointer;
     background:linear-gradient(180deg,#1d1615,#130e0d); border:1px solid var(--line2); padding:7px 9px 8px;
-    box-shadow:0 8px 22px rgba(0,0,0,.55); transition:transform .26s var(--ease-out), border-color .26s var(--ease-out), box-shadow .28s var(--ease-out), filter .4s var(--ease-out), opacity .3s var(--ease-out); }
+    box-shadow:0 8px 22px rgba(0,0,0,.55); transition:left .58s var(--ease-out), top .58s var(--ease-out), transform .26s var(--ease-out), border-color .26s var(--ease-out), box-shadow .28s var(--ease-out), filter .4s var(--ease-out), opacity .3s var(--ease-out); }
+  .seat.is-hub { border-color:rgba(230,201,139,.62); box-shadow:0 0 0 3px rgba(18,12,11,.88), 0 0 0 4px rgba(201,164,92,.28), 0 12px 30px rgba(0,0,0,.7), 0 0 24px rgba(201,164,92,.16); }
+  .hub-tag { margin-left:auto; padding:0 4px; font:600 9.5px/15px var(--serif); letter-spacing:.1em; color:#1b1208; background:linear-gradient(180deg,var(--gold2),var(--gold)); flex:none; }
   .seat:hover { border-color:var(--gold); transform:translate(-50%,calc(-50% - 3px)) scale(1.02); box-shadow:0 14px 28px rgba(0,0,0,.68), 0 0 18px rgba(201,164,92,.18); z-index:4; }
   .seat:active { transform:translate(-50%,calc(-50% + 1px)) scale(.985); transition-duration:.1s; }
   .seat-head { display:flex; align-items:baseline; gap:6px; }
   .seat-no { font:600 19px/1 var(--serif); color:var(--gold2); }
   .seat-role { font-size:12px; color:var(--bone); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; flex:1; }
   .seal { position:absolute; top:-8px; right:-8px; width:22px; height:22px; display:grid; place-items:center; background:var(--blood); color:#f6e4c4; font:600 12px var(--serif); transform:rotate(-8deg); box-shadow:0 2px 6px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.3); animation:sealStamp .32s var(--ease-stamp) both; }
+  .seal.suspect { right:auto; left:-8px; background:linear-gradient(180deg,#c9963b,#7d5716); color:#fff5dc; transform:rotate(7deg); }
+  .seal.suspect.hit { background:linear-gradient(180deg,#4c8546,#2c5228); color:#e7fae4; }
+  .seal.suspect.miss { background:#3a332e; color:#b8aca0; opacity:.85; }
+  .seat.is-suspect { border-color:var(--gold2); box-shadow:0 8px 22px rgba(0,0,0,.55), 0 0 18px rgba(217,164,65,.28); }
+  .seat.guessable:hover { border-color:var(--gold2); }
   @keyframes sealStamp { from { opacity:0; transform:scale(1.65) rotate(-18deg); } to { opacity:1; transform:scale(1) rotate(-8deg); } }
   .seat-line { display:flex; align-items:center; gap:6px; margin-top:6px; font-size:11px; }
   .seat-line.idle { color:var(--faint); letter-spacing:.06em; }
@@ -128,7 +155,7 @@
   .seat.pickable:not(.is-sleeper):hover { border-color:var(--blood2); }
   .seat.st-warning { border-color:var(--warn); animation:breathe 1.8s ease-in-out infinite; }
   .seat.st-quarantined { filter:grayscale(.76) brightness(.76); border-color:var(--iso); box-shadow:0 8px 22px rgba(0,0,0,.6), inset 0 0 16px rgba(127,168,207,.12); }
-  .seat.st-quarantined::after { content:"已隔离"; position:absolute; left:50%; top:54%; padding:2px 9px 2px 13px; border:2px solid var(--iso); outline:1px solid rgba(127,168,207,.38); outline-offset:2px; background:rgba(10,16,24,.72); color:#a8d2f7; font:600 15px var(--serif); letter-spacing:.3em; transform:translate(-50%,-50%) rotate(-12deg); opacity:.82; box-shadow:0 0 12px rgba(127,168,207,.22); pointer-events:none; z-index:2; }
+  .seat.st-quarantined::after { content:"已隔离"; position:absolute; left:50%; top:54%; padding:2px 9px 2px 13px; border:2px solid var(--iso); outline:1px solid rgba(127,168,207,.38); outline-offset:2px; background:rgba(10,16,24,.78); color:#a8d2f7; font:600 14.5px var(--serif); letter-spacing:.26em; white-space:nowrap; transform:translate(-50%,-50%) rotate(-12deg); opacity:.86; box-shadow:0 0 12px rgba(127,168,207,.22); pointer-events:none; z-index:2; }
   .seat.st-quarantined.is-slamming { animation:seatSlamRecoil .56s var(--ease-out) both; z-index:5; }
   .seat.st-quarantined.is-slamming::after { animation:quarantineStampSlam .54s var(--ease-out) both; }
   .seat.st-quarantined.is-slamming::before { content:""; position:absolute; inset:0; border:1.5px solid #a8d8ff; pointer-events:none; animation:quarantineShock .72s var(--ease-out) .15s both; }
@@ -166,16 +193,42 @@
   .verdict .v-title { font:600 28px/1.3 var(--serif); letter-spacing:.3em; margin:6px 0 4px; color:var(--gold2); }
   .verdict .v-line { font-size:12px; color:var(--dim); }
   .verdict .v-line b { color:var(--bone); }
+  .verdict .v-guess { margin-top:9px; padding:6px 10px; border:1px dashed rgba(201,164,92,.45); background:rgba(201,164,92,.08); font-size:12px; color:var(--gold2); line-height:1.45; }
+  .verdict .v-guess.hit { border-color:rgba(143,180,135,.55); background:rgba(143,180,135,.11); color:#cde8c7; }
+  .verdict .v-guess.miss { border-color:rgba(217,164,65,.5); background:rgba(217,164,65,.09); color:#f0cf8e; }
   .verdict .v-close { margin-top:10px; font-size:11px; color:var(--faint); }
   .verdict.lose { border-color:var(--blood2); box-shadow:0 0 0 4px rgba(10,7,7,.9), 0 0 0 5px rgba(212,40,58,.45), 0 30px 80px rgba(0,0,0,.8), 0 0 60px rgba(163,18,31,.3); }
   .verdict.lose .v-title, .verdict.lose .v-en { color:#ef6b6b; }
   @keyframes verdictIn { from { opacity:0; transform:translate(-50%,-50%) scale(.85); } to { opacity:1; transform:translate(-50%,-50%) scale(1); } }
 
-  /* ---------- 底部图表 / 战况账本 ---------- */
-  #bottom-strip { height:150px; border-top:1px solid var(--line); background:rgba(14,10,9,.7); }
-  #charts-container { height:100%; overflow:auto; }
+  /* ---------- 底部科研三联图 / 战况账本（统一黑金夜局风格） ---------- */
+  #bottom-strip { position:relative; height:172px; border-top:1px solid var(--line); background:linear-gradient(180deg,rgba(18,12,11,.86),rgba(10,7,7,.94)); }
+  .strip-switch { position:absolute; right:14px; top:7px; z-index:4; display:inline-flex; border:1px solid var(--line2); background:rgba(12,8,8,.88); }
+  .strip-switch button { background:transparent; border:0; padding:2px 9px; font:11px var(--serif); letter-spacing:.1em; color:var(--dim); cursor:pointer; transition:color .2s var(--ease-out), background .2s var(--ease-out); }
+  .strip-switch button + button { border-left:1px solid var(--line); }
+  .strip-switch button:hover:not(.on) { color:var(--gold2); }
+  .strip-switch button.on { background:linear-gradient(180deg,#8e0f1c,#580810); color:#f6ead2; }
+  #charts-container {
+    height:100%; overflow:hidden;
+    /* 向五号位 AegisCharts 注入黑金狼人杀夜局色盘变量 */
+    --text-1:#e9dfca; --text-2:#b6a48b; --text-3:#7f705e;
+    --accent:#c9a45c; --line-1:rgba(201,164,92,.14); --line-2:rgba(201,164,92,.28);
+    --bg-1:#140e0d;
+    --font-sans:"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    --font-mono:"JetBrains Mono","Cascadia Mono",Consolas,monospace;
+  }
+  #charts-container.charts-dock { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:8px 14px 8px; height:100%; }
+  #charts-container .chart-card { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; background:linear-gradient(180deg,rgba(26,18,17,.82),rgba(16,11,10,.9)); border:1px solid var(--line); box-shadow:inset 0 0 24px rgba(0,0,0,.45); overflow:hidden; }
+  #charts-container .chart-card::before { content:""; position:absolute; left:0; top:0; width:22px; height:2px; background:linear-gradient(90deg,var(--blood2),var(--gold)); }
+  #charts-container .chart-card__head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:6px 11px 1px; border-bottom:1px solid rgba(201,164,92,.09); flex:none; }
+  #charts-container .chart-card:last-child .chart-card__head { padding-right:136px; }
+  #charts-container .chart-card:last-child .chart-card__meta { display:none; }
+  #charts-container .chart-card__title { margin:0; font:600 12.5px var(--serif); letter-spacing:.08em; color:var(--bone); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #charts-container .chart-card__meta { font:500 9px var(--sans); letter-spacing:.14em; color:var(--faint); white-space:nowrap; }
+  #charts-container .chart-card__canvas { position:relative; flex:1; min-height:0; margin:1px 5px 4px; }
+  #charts-container .chart-card__canvas canvas { display:block; width:100%; height:100%; }
   .ledger { height:100%; padding:10px 18px; display:flex; flex-direction:column; }
-  .lg-head { display:flex; align-items:center; gap:14px; font-size:11px; color:var(--dim); }
+  .lg-head { display:flex; align-items:center; gap:14px; font-size:11px; color:var(--dim); padding-right:130px; }
   .lg-head b { font:600 13px var(--serif); letter-spacing:.2em; color:var(--bone); }
   .lg-legend { display:flex; align-items:center; gap:6px; }
   .lg-legend i { display:inline-block; width:8px; height:8px; margin-left:8px; }
@@ -285,8 +338,17 @@
   .rc-dialog::before { content:"免"; position:absolute; top:14px; right:18px; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font-size:18px; color:#f4dcbc; background:radial-gradient(circle at 35% 35%,#c62a36,#6e0a13); box-shadow:0 2px 8px rgba(0,0,0,.4); transform:rotate(-12deg); }
   .rc-dialog h3 { margin:0 0 12px; padding-bottom:8px; font-size:19px; letter-spacing:.15em; color:#5c0a12; border-bottom:1px solid rgba(92,10,18,.35); }
   .rc-dialog p { font-family:var(--sans); font-size:13px; }
-  .rc-card { border:1px solid rgba(138,106,58,.5); padding:10px 12px; margin-bottom:10px; background:rgba(255,250,235,.5); font-family:var(--sans); font-size:12.5px; }
-  .rc-card h4 { margin:0 0 6px; font-family:var(--serif); color:#5c0a12; letter-spacing:.06em; }
+  .rc-card { border:1px solid rgba(138,106,58,.5); padding:11px 13px; margin-bottom:11px; background:rgba(255,250,235,.54); font-family:var(--sans); font-size:12.5px; }
+  .rc-card h4 { margin:0 0 8px; font-family:var(--serif); font-size:15px; color:#5c0a12; letter-spacing:.06em; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .rc-mode-tag { font:600 11px var(--sans); padding:1px 7px; border:1px solid currentColor; letter-spacing:.06em; }
+  .rc-mode-tag.immune { color:#2f5e2a; background:rgba(63,107,58,.1); }
+  .rc-mode-tag.bare { color:#9c1420; background:rgba(163,18,31,.1); }
+  .rc-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 14px; padding:7px 9px; margin:6px 0; background:rgba(138,106,58,.1); border:1px solid rgba(138,106,58,.28); }
+  .rc-guess-box { margin:6px 0; padding:5px 9px; border-left:3px solid #8a6a3a; background:rgba(138,106,58,.12); font-size:12px; }
+  .rc-guess-box.hit { border-left-color:#3f6b3a; color:#274a23; }
+  .rc-guess-box.miss { border-left-color:#a3121f; color:#6e1119; }
+  .rc-toast { display:inline-block; margin-left:8px; font:600 12px var(--sans); color:#2f5e2a; opacity:0; transition:opacity .22s ease; }
+  .rc-toast.on { opacity:1; }
   .rc-card ul { margin:6px 0 0 18px; padding:0; }
   .rc-row { display:flex; gap:8px; align-items:center; margin:5px 0; font-family:var(--sans); }
   .rc-ok { color:#3f6b3a; } .rc-bad { color:#a3121f; }
@@ -298,7 +360,7 @@
   @media (max-width:1280px) { #workspace { grid-template-columns:250px minmax(0,1fr) 320px; } .seat { width:128px; } }
   @media (max-width:1000px) {
     body { overflow:auto; } #app { height:auto; grid-template-rows:auto auto auto; }
-    #topbar { grid-template-columns:1fr; gap:8px; padding:10px 16px; } #mode-switch { justify-self:start; } .hud { text-align:left; }
+    #topbar { grid-template-columns:1fr; gap:8px; padding:10px 16px; } .topbar-actions { justify-self:start; flex-wrap:wrap; } .hud { text-align:left; }
     #workspace { grid-template-columns:1fr; } #table { min-height:560px; } #log-panel { max-height:520px; }
     #controlbar { grid-template-columns:1fr; padding:10px 16px; gap:10px; }
   }
@@ -320,14 +382,33 @@
       <div class="hud-round" id="hud-round">未开局</div>
       <div class="hud-metrics" id="hud-metrics">点击牌桌上的座位，指定潜伏者</div>
     </div>
-    <div class="seg" id="mode-switch" role="group" aria-label="运行模式">
-      <button type="button" data-mode="replay" class="on">预置实录回放（Replay）</button>
-      <button type="button" data-mode="live">实时推演（Live）</button>
+    <div class="topbar-actions">
+      <div class="seg fog-seg" id="fog-switch" role="group" aria-label="视角模式">
+        <button type="button" data-fog="0" class="on">上帝视角</button>
+        <button type="button" data-fog="1">迷雾猜狼</button>
+      </div>
+      <div class="seg" id="mode-switch" role="group" aria-label="运行模式">
+        <button type="button" data-mode="replay" class="on">预置实录回放（Replay）</button>
+        <button type="button" data-mode="live">实时推演（Live）</button>
+      </div>
     </div>
   </header>
 
   <main id="workspace">
     <aside class="panel" id="control-panel">
+      <section class="block">
+        <h2 class="block-title"><i>零</i>防护对照<span>同局一键对比</span></h2>
+        <div class="duel-switch" id="defense-switch" role="group" aria-label="防护模式">
+          <button type="button" class="duel-btn bare" data-defense="unprotected">
+            <b>无防护对照</b>
+            <small>裸奔基线 · 认知传染沦陷</small>
+          </button>
+          <button type="button" class="duel-btn immune on" data-defense="aegis_immune">
+            <b>AegisNet 免疫</b>
+            <small>剪边熔断 · 双盲质询自愈</small>
+          </button>
+        </div>
+      </section>
       <section class="block">
         <h2 class="block-title"><i>壹</i>剧本<span>谁在说谎</span></h2>
         <div class="opt-list" id="scenario-list"></div>
@@ -352,15 +433,20 @@
       <div id="table">
         <canvas id="undercurrent" aria-hidden="true"></canvas>
         <div class="felt"></div>
-        <svg id="table-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <canvas id="link-fx" aria-hidden="true"></canvas>
+        <svg id="table-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="display:none"></svg>
         <div id="topology-container"></div>
         <div class="table-center" id="table-center"></div>
         <div id="seats"></div>
         <div class="verdict" id="verdict" hidden></div>
       </div>
       <div id="bottom-strip">
-        <div class="ledger" id="ledger"></div>
+        <div class="strip-switch" id="strip-switch" role="group" aria-label="底部视图">
+          <button type="button" data-view="charts" class="on">科研曲线</button>
+          <button type="button" data-view="ledger">战况账本</button>
+        </div>
         <div id="charts-container"></div>
+        <div class="ledger" id="ledger" style="display:none"></div>
       </div>
     </section>
 
@@ -389,7 +475,7 @@
       <label class="switch" title="每轮开始前播放幕布动画"><input type="checkbox" id="opt-curtain" checked><span>幕布动画</span></label>
       <span class="badge" id="data-source">数据源：未加载</span>
       <div id="report-card-entry"></div>
-      <button type="button" class="btn" id="btn-open-reports">报告卡（<span id="report-count">0</span>）</button>
+      <button type="button" class="btn" id="btn-open-reports">战报卡（<span id="report-count">0</span>）</button>
     </div>
   </footer>
 </div>
