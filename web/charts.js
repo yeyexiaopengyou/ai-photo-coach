@@ -52,16 +52,16 @@
 
   var TAU = Math.PI * 2;
 
-  var SERIES_COLORS = ['#3fd8ff', '#ff5d73', '#ffc857', '#6f9dff', '#35e0a1', '#b48cff'];
+  var SERIES_COLORS = ['#d4283a', '#c9a45c', '#8fb487', '#b07d24', '#e6c98b', '#a3121f'];
 
   var FALLBACK = {
-    text1: '#e9f1ff',
-    text2: '#a4b5d0',
-    text3: '#6c7d99',
-    accent: '#3fd8ff',
-    grid: 'rgba(116, 164, 232, 0.12)',
-    gridStrong: 'rgba(116, 164, 232, 0.22)',
-    bg: '#070c16',
+    text1: '#e9dfca',
+    text2: '#b6a48b',
+    text3: '#7f705e',
+    accent: '#c9a45c',
+    grid: 'rgba(201, 164, 92, 0.12)',
+    gridStrong: 'rgba(201, 164, 92, 0.28)',
+    bg: '#140e0d',
     fontSans: '"Inter","PingFang SC","Microsoft YaHei",sans-serif',
     fontMono: '"JetBrains Mono",Consolas,monospace'
   };
@@ -428,8 +428,31 @@
     var self = this;
     chart._onMove = function (ev) { self._onMove(chart, ev); };
     chart._onLeave = function () { self._clearHover(chart); };
+    chart.canvas.addEventListener('pointermove', chart._onMove);
+    chart.canvas.addEventListener('pointerdown', chart._onMove);
+    chart.canvas.addEventListener('pointerleave', chart._onLeave);
     chart.canvas.addEventListener('mousemove', chart._onMove);
     chart.canvas.addEventListener('mouseleave', chart._onLeave);
+    chart.canvas.setAttribute('tabindex', '0');
+    chart.canvas.setAttribute('aria-label', chart.title + '圖表，方向鍵可切換輪次讀數');
+    chart._onKey = function (ev) {
+      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight' && ev.key !== 'Escape') return;
+      if (ev.key === 'Escape') { self._clearHover(chart); return; }
+      var hit = chart._hit; if (!hit) return;
+      var cur = self._hover && self._hover.key === chart.key ? self._hover.index : -1;
+      var max = hit.type === 'line' ? hit.n - 1 : hit.bars.length - 1;
+      if (max < 0) return;
+      var idx = cur < 0 ? (ev.key === 'ArrowRight' ? 0 : max)
+        : Math.min(max, Math.max(0, cur + (ev.key === 'ArrowRight' ? 1 : -1)));
+      var found = { key: chart.key, kind: hit.type, index: idx };
+      self._hover = found; self._drawAll();
+      var x = hit.type === 'line' ? hit.x0 + hit.plotW * (hit.n > 1 ? idx / (hit.n - 1) : .5)
+        : hit.bars[idx].x + hit.bars[idx].w / 2;
+      self._showTip(chart, x, hit.padT + 10, found);
+      ev.preventDefault();
+    };
+    chart.canvas.addEventListener('keydown', chart._onKey);
+    chart.canvas.addEventListener('blur', chart._onLeave);
   };
 
   AegisCharts.prototype._clearHover = function (chart) {
@@ -543,7 +566,8 @@
     if (!tip || !wrap) return;
     var html = this._tipHtml(chart, hover);
     if (!html) { tip.classList.remove('on'); return; }
-    tip.innerHTML = html;
+    var sig = chart.key + ':' + hover.kind + ':' + hover.index;
+    if (tip.__sig !== sig) { tip.innerHTML = html; tip.__sig = sig; }
     tip.classList.add('on');
 
     var wrapW = wrap.clientWidth;
@@ -994,7 +1018,7 @@
           ctx.save();
           var grad = ctx.createLinearGradient(0, by, 0, baseline);
           grad.addColorStop(0, s.color);
-          grad.addColorStop(1, 'rgba(8, 14, 26, 0.42)');
+          grad.addColorStop(1, 'rgba(20, 14, 13, 0.45)');
           roundRectTop(ctx, bx, by, barW, bh, compact ? 3 : 4);
           ctx.fillStyle = grad;
           ctx.globalAlpha = isHot ? 1 : 0.9;

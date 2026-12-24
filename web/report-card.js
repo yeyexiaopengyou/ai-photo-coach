@@ -357,7 +357,7 @@
     var metricRows = c.keyRounds.map(function (r) {
       return '<tr>' +
         '<td class="rc-mono rc-nowrap">R' + r.round + '</td>' +
-        '<td class="rc-mono">' + pct(r.infectedRatio) + '</td>' +
+        '<td class="rc-mono">' + pct(r.infectedRatio) + '<span class="rc-meter"><i style="width:' + Math.round((r.infectedRatio||0)*100) + '%"></i></span></td>' +
         '<td class="rc-mono">' + pct(r.honestAccuracy) + '</td>' +
         '<td class="rc-mono">' + num(r.beliefEntropy) + '</td>' +
         '<td class="rc-mono">' + (r.quarantined.length ? esc(r.quarantined.map(function (id) { return seatNo(id); }).join(' ')) : '—') + '</td>' +
@@ -516,35 +516,43 @@
     function finish(ok) { if (settled) return; settled = true; done(!!ok); }
     function fallback() {
       var ok = false;
+      var prevFocus = document.activeElement;
       try {
         var ta = document.createElement('textarea');
         ta.value = text;
         ta.setAttribute('readonly', '');
         ta.style.position = 'fixed';
-        ta.style.left = '-9999px';
+        ta.style.left = '0';
         ta.style.top = '0';
-        ta.style.opacity = '0';
+        ta.style.width = '1px';
+        ta.style.height = '1px';
+        ta.style.opacity = '0.01';
+        ta.style.pointerEvents = 'none';
         document.body.appendChild(ta);
-        ta.focus();
+        if (global.focus) global.focus();
+        ta.focus({ preventScroll: true });
         ta.select();
         if (ta.setSelectionRange) ta.setSelectionRange(0, ta.value.length);
         ok = document.execCommand && document.execCommand('copy');
         document.body.removeChild(ta);
+        if (!ok && prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true });
       } catch (e) { ok = false; }
-      finish(!!ok);
+      return !!ok;
     }
+    // Synchronous textarea attempt first: must run inside the click gesture,
+    // because a rejected clipboard Promise settles after user activation expires.
+    if (fallback()) { finish(true); return; }
     try {
       if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === 'function') {
         var p = global.navigator.clipboard.writeText(text);
         if (p && typeof p.then === 'function') {
-          p.then(function () { finish(true); }, fallback);
-          // 兜底：权限弹窗被挂起 / 非安全上下文时 Promise 可能一直不 settle
-          setTimeout(function () { if (!settled) fallback(); }, 500);
+          p.then(function () { finish(true); }, function () { finish(fallback()); });
+          setTimeout(function () { if (!settled) finish(fallback()); }, 500);
           return;
         }
       }
-    } catch (e) { /* 落到回退 */ }
-    fallback();
+    } catch (e) { /* fall through */ }
+    finish(fallback());
   }
 
   function toastFor(btn, text, ok) {
@@ -570,8 +578,13 @@
     if (!card) { toastFor(btn, '未找到该战报卡', false); return; }
     var md = cardMarkdown(card);
     copyText(md, function (ok) {
-      if (ok) toastFor(btn, '✓ 已复制', true);
-      else toastFor(btn, '复制失败，请手动选择文本', false);
+      if (ok) {
+        toastFor(btn, '✓ 已复制', true);
+        if (btn && !btn.__copyTimer) {
+          var old = btn.textContent; btn.textContent = '✓ 已复制';
+          btn.__copyTimer = setTimeout(function () { btn.textContent = old; btn.__copyTimer = null; }, 1600);
+        }
+      } else toastFor(btn, '复制失败，请手动选择文本', false);
     });
   }
 

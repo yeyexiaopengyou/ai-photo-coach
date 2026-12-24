@@ -2546,3 +2546,57 @@
 .rc-dialog.rc-dialog--pick {
   width: min(600px, 94vw);
 }
+
+/* ===== 16. 动效精修：入场、落印、表格、反馈 ===== */
+.rc-mask{opacity:0;transition:opacity .22s ease}
+.rc-mask.open{opacity:1}
+.rc-mask.open .rc-dialog{animation:rcIn .28s cubic-bezier(.22,1,.36,1) both}
+@keyframes rcIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+.rc-mask.open .rc-dialog::before{animation:rcWax .34s cubic-bezier(.34,1.35,.64,1) both}
+@keyframes rcWax{from{opacity:0;transform:scale(1.6) rotate(-20deg)}to{opacity:1;transform:scale(1) rotate(-11deg)}}
+.rc-mask.open .rc-verdict__stamp{animation:rcStamp .32s cubic-bezier(.34,1.35,.64,1) .12s both}
+@keyframes rcStamp{from{opacity:0;transform:scale(1.18) rotate(-6deg)}to{opacity:1;transform:scale(1) rotate(-2.5deg)}}
+.rc-card--report .rc-sec{animation:rcIn .3s ease both}
+.rc-card--report .rc-sec:nth-child(3){animation-delay:.05s}.rc-card--report .rc-sec:nth-child(4){animation-delay:.1s}
+.rc-card--report .rc-sec:nth-child(5){animation-delay:.15s}.rc-card--report .rc-sec:nth-child(6){animation-delay:.2s}
+.rc-archive .rc-sec{animation-duration:.01ms}
+.rc-table tbody tr:nth-child(even){background:rgba(138,106,58,.06)}
+.rc-table tbody tr{transition:background .18s ease}
+.rc-table tbody tr:hover{background:rgba(201,164,92,.10)}
+.rc-meter{display:inline-block;width:44px;height:4px;margin-left:6px;background:rgba(138,106,58,.22);vertical-align:middle}
+.rc-meter i{display:block;height:100%;background:linear-gradient(90deg,#b07d24,#a3121f)}
+.rc-row--pick:focus-within{outline:1px solid #5c0a12;outline-offset:-1px}
+.rc-dialog .btn{transition:transform .18s ease,background .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease}
+.rc-dialog .btn:active:not(:disabled){transform:scale(.97)}
+.rc-dialog .btn.primary::after{content:"";position:absolute;inset:-40% -70%;background:linear-gradient(110deg,transparent 38%,rgba(246,228,196,.22) 50%,transparent 62%);transform:translateX(-65%);transition:transform .65s cubic-bezier(.22,1,.36,1);pointer-events:none}
+.rc-dialog .btn.primary{position:relative;overflow:hidden}
+.rc-dialog .btn.primary:hover:not(:disabled)::after{transform:translateX(65%)}
+.rc-archive .rc-card--report{transition:transform .2s ease,box-shadow .2s ease}
+.rc-archive .rc-card--report:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(90,60,20,.18)}
+.chart-tip{transition:opacity .12s ease,transform .12s ease,left .12s ease-out,top .12s ease-out}
+#charts-container canvas:focus-visible{outline:1px solid var(--accent,#c9a45c);outline-offset:-1px}
+@media(max-width:560px){
+  .rc-dialog{width:96vw;padding:18px 14px 14px}
+  .rc-wrap{min-width:0}
+  .rc-table--metrics,.rc-table--sleepers{display:block;overflow-x:auto}
+  .rc-table th,.rc-table td{white-space:nowrap}
+  .rc-table--sleepers td.rc-wrap{white-space:normal;min-width:140px}
+}
+@media(prefers-reduced-motion:reduce){
+  .rc-mask,.rc-mask *,.rc-mask *::before,.rc-mask *::after,.chart-tip{animation:none!important;transition:none!important}
+}
+#topbar .seg button{white-space:normal}
+.topbar-actions{flex-wrap:wrap;min-width:0}
+#topbar .seg{min-width:0}
+#topbar .seg button{min-width:0}
+@media(max-width:640px){
+  #topbar{grid-template-columns:minmax(0,1fr);padding:10px 12px;gap:8px}
+  .topbar-actions{justify-self:stretch;flex-wrap:wrap}
+  #fog-switch,#mode-switch{flex:1 1 auto;min-width:0}
+  #fog-switch button,#mode-switch button{flex:1;min-width:0;padding:6px 4px}
+  #workspace{grid-template-columns:minmax(0,1fr)!important}
+  .panel,#stage{min-width:0}
+  .duel-switch{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .seg-full button{flex:1;min-width:0}
+}
+
