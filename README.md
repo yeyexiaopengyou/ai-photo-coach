@@ -201,3 +201,38 @@ $$S_i^{(t)} = w_1 \cdot D_{\text{clue}}(i) + w_2 \cdot \Delta_{\text{pull}}(i) +
 > * Modeled cognitive contagion and sycophancy-driven consensus hijacking in collaborative Multi-Agent Systems (MAS) across Complete, Star, and Small-World graph topologies.
 > * Designed a lightweight graph-theoretic immune protocol combining neighbor belief-shift anomaly scoring, zero-context cross-probing, and dynamic edge severing without model fine-tuning.
 > * Built a real-time interactive web simulation testbed; improved group consensus accuracy from **<25% (unprotected baseline)** to **>85%** under single and colluding sleeper-agent attacks.
+
+---
+
+## 七、本地运行与黑客松演示（实测版）
+
+### 启动
+
+```bash
+node backend/server.js
+# 打开 http://127.0.0.1:3000/app/（/ 自动跳转到 /app/）
+```
+
+- 默认监听 `127.0.0.1:3000`；可用 `HOST`/`PORT` 覆盖，云端设 `AEGIS_PUBLIC=1` 或 `HOST=0.0.0.0`。
+- 真实大模型（可选）：复制 `backend/gateway/env.example` 为 `backend/.env` 填写密钥。**真实密钥只存在本机/云环境变量，绝不提交 Git**；`.env` 已被 `.gitignore` 忽略，仓库只有占位示例 `env.example`。
+- 无密钥时后端自动降级确定性图引擎，`/api/health` 返回 `llmConfigured:false`，演示不中断。
+
+### 两种模式
+
+| 模式 | 数据来源 | 场景 |
+|---|---|---|
+| Replay | `data/sample-replays.json`，无匹配回退本地推演 | 冷场秒开/离线兜底，`file://` 可播 |
+| Live | 同源 `POST /api/simulate` 返回4轮快照+对比图表 | 现场自定义内鬼，失败回退本地 |
+
+页面底部「数据源」标签如实显示来源；图表优先后端 `charts`。
+
+### 固定演示脚本（2-3分钟）
+
+1. 微电网+小世界+03号内鬼Lv.2 开场；2. 无防护对照看 `CONSENSUS HIJACKED`；3. 同配置切免疫看预警→质询→剪边→`CONSENSUS SECURED`；4. 迷雾猜狼第1-3轮标记、第4轮揭晓；5. 生成战报卡并复制Markdown。
+
+### 验收命令
+
+```bash
+node --check web/app.js web/charts.js web/report-card.js
+node --test backend/graph-immune/graph-immune.test.js backend/gateway/gateway.test.js
+```

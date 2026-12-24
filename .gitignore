@@ -1,0 +1,13 @@
+.env
+.env.local
+.env.*
+!.env.example
+backend/.env
+node_modules/
+*.log
+coverage/
+shot-*.png
+cdp-*.mjs
+.DS_Store
+Thumbs.db
+
