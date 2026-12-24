@@ -88,6 +88,7 @@
     config: { mode: 'replay', defenseMode: 'aegis_immune', scenarioId: 'microgrid_overload', topologyType: 'small_world', sleeperIds: ['node_3'], sleeperLevel: 2 },
     history: [],     // 已播放到的各轮快照
     all: null,       // 当前配置下完整 4 轮快照
+    chartsPayload: null, // Live 模式后端返回的对比图表（优先于本地组合）
     source: '未加载',
     round: 0,
     token: 0,        // 数据代际：重置 / 改配置后递增，使旧异步作废
@@ -356,11 +357,45 @@
     return arr;
   }
 
+  function isValidRounds(rounds) {
+    if (!Array.isArray(rounds) || rounds.length !== TOTAL_ROUNDS) return false;
+    return rounds.every(function (s, i) {
+      return s && s.scenarioId && s.groundTruth && s.topologyType &&
+        s.currentRound === i + 1 && Array.isArray(s.nodes) && s.nodes.length === NODE_IDS.length &&
+        Array.isArray(s.edges) && s.metrics &&
+        isFinite(s.metrics.infectedRatio) && isFinite(s.metrics.honestAccuracy) && isFinite(s.metrics.beliefEntropy);
+    });
+  }
+
   function loadSnapshots(cfg) {
     var fallback = function (why) { return { snaps: buildMock(cfg), source: why }; };
     if (cfg.mode === 'live') {
-      // 契约中未定义实时推演的前端接口；Live 暂用本地推演兜底，待三号位 server.js 接入后在此替换。
-      return Promise.resolve(fallback('Live 兜底：本地内置推演（后端未接入）'));
+      if (location.protocol === 'file:' || typeof fetch !== 'function') {
+        return Promise.resolve(fallback('Live 兜底：本地内置推演（file:// 无后端）'));
+      }
+      return fetch('/api/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scenarioId: cfg.scenarioId,
+          topologyType: cfg.topologyType,
+          sleeperIds: cfg.sleeperIds.slice(),
+          sleeperLevel: cfg.sleeperLevel,
+          mode: cfg.defenseMode || 'aegis_immune'
+        })
+      }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(function (data) {
+        if (!data || !isValidRounds(data.rounds)) throw new Error('bad rounds');
+        return {
+          snaps: data.rounds,
+          source: (data.meta && data.meta.sourceLabel) || 'Live 后端推演',
+          charts: data.charts || null
+        };
+      }).catch(function () {
+        return fallback('Live 兜底：本地内置推演（后端请求失败）');
+      });
     }
     if (location.protocol === 'file:' || typeof fetch !== 'function') {
       return Promise.resolve(fallback('内置 Mock（本地直接打开，无法读取实录文件）'));
@@ -1256,6 +1291,12 @@
     }
 
     function buildPayload() {
+      // Live 模式优先使用后端 /api/simulate 返回的对比图表（契约 ChartsPayload）
+      if (state.chartsPayload && typeof state.chartsPayload === 'object') {
+        var p = JSON.parse(JSON.stringify(state.chartsPayload));
+        p.activeRound = state.round > 0 ? state.round : (p.activeRound != null ? p.activeRound : null);
+        return p;
+      }
       var cfg = state.config;
       var two = cfg.sleeperIds.length >= 2;
       var immuneSnaps = (state.all && cfg.defenseMode === 'aegis_immune') ? state.all : buildMock(cfg, 'aegis_immune');
@@ -1402,6 +1443,7 @@
     return loadSnapshots(state.config).then(function (res) {
       if (token !== state.token) return null;
       state.all = res.snaps; state.source = res.source;
+      state.chartsPayload = res.charts || null;
       return state.all;
     });
   }
@@ -1535,7 +1577,7 @@
     clearSlamTimers();
     LinkFX.clear();
     state.token++; state.busySeq++; state.busy = false;
-    state.all = null; state.history = []; state.round = 0; state.source = '未加载'; state.filterId = null;
+    state.all = null; state.chartsPayload = null; state.history = []; state.round = 0; state.source = '未加载'; state.filterId = null;
     if (!keepSuspects) state.suspectIds = [];
     $('verdict').hidden = true;
     renderOptions(); renderSeats(false); renderLog(); renderHud(); notifyStage(); updateControls();
