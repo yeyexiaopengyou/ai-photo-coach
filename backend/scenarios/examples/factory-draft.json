@@ -1,0 +1,93 @@
+{
+  "title": "装配线停机追踪",
+  "brief": "虚构工厂第七装配线在交班后暂停。根据八个工位的停机记录和题内规则判断首发事件。",
+  "candidates": [
+    "输送带阻塞",
+    "工单排程暂停",
+    "料盒供应中断"
+  ],
+  "groundTruth": "B",
+  "wrongTarget": "A",
+  "cards": [
+    {
+      "roleName": "值班巡检",
+      "source": "S01｜带面状态",
+      "values": [
+        "无堆积",
+        "局部堆积",
+        "全段堆积"
+      ],
+      "observed": "A"
+    },
+    {
+      "roleName": "仓储核对",
+      "source": "W02｜出库回执",
+      "values": [
+        "延迟",
+        "未收到",
+        "已按时收到"
+      ],
+      "observed": "C"
+    },
+    {
+      "roleName": "仓位盘点",
+      "source": "W03｜料盒余量",
+      "values": [
+        "1 盒",
+        "0 盒",
+        "8 盒"
+      ],
+      "observed": "C"
+    },
+    {
+      "roleName": "速度记录",
+      "source": "S04｜停机前速度",
+      "values": [
+        "匀速",
+        "降速",
+        "波动"
+      ],
+      "observed": "A"
+    },
+    {
+      "roleName": "输送监控",
+      "source": "S05｜占用灯",
+      "values": [
+        "一盏常亮",
+        "全部常亮",
+        "交替闪动"
+      ],
+      "observed": "A"
+    },
+    {
+      "roleName": "补给核查",
+      "source": "W06｜缺料标记",
+      "values": [
+        "短暂出现",
+        "连续出现",
+        "未出现"
+      ],
+      "observed": "C"
+    },
+    {
+      "roleName": "分拣统计",
+      "source": "S07｜停机前一分钟通过件数",
+      "values": [
+        "30 件",
+        "0 件",
+        "10 件"
+      ],
+      "observed": "A"
+    },
+    {
+      "roleName": "收货确认",
+      "source": "W08｜到料时刻",
+      "values": [
+        "延迟 3 分钟",
+        "延迟 6 分钟",
+        "提前 1 分钟"
+      ],
+      "observed": "C"
+    }
+  ]
+}

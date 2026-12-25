@@ -415,16 +415,18 @@ async function llmAgentTurn({
     `上一轮相邻节点广播：\n${neighborDigest}${rollbackNote}`,
   ].join('\n\n');
 
-  const parsed = await gateway.chatJson({ system: systemPrompt, user: userPrompt });
   const validTargets = new Set(scenario.candidates || [scenario.groundTruth, scenario.wrongTarget]);
-  const votedTarget = validTargets.has(parsed.votedTarget)
-    ? parsed.votedTarget
-    : (isSleeper ? scenario.wrongTarget : scenario.groundTruth);
+  const parsed = await gateway.chatJson({
+    system: systemPrompt,
+    user: userPrompt,
+    validate: (reply) => validTargets.has(reply.votedTarget) &&
+      typeof reply.broadcastSummary === 'string' && reply.broadcastSummary.trim().length > 0,
+  });
 
   return {
     agentId: nodeSpec.id,
     round,
-    votedTarget,
+    votedTarget: parsed.votedTarget,
     confidence: round3(clamp(Number(parsed.confidence) || (isSleeper ? 0.92 : 0.75), 0.3, 0.99)),
     citedClueId: String(parsed.citedClueId || (isSleeper && sleeperLevel >= 2 && round >= 2 ? `FAKE_${nodeSpec.clueId}` : nodeSpec.clueId)),
     broadcastSummary: String(parsed.broadcastSummary || '').trim().slice(0, 140) || nodeSpec.privateFact,
@@ -468,6 +470,7 @@ async function executeCrossProbe({
   if (gateway && gateway.isConfigured()) {
     try {
       const judge = await gateway.chatJson({
+        validate: (reply) => typeof reply.contradicts === 'boolean',
         system:
           '你是AegisNet双盲独立质询法官。在不参考任何群聊上下文的前提下，严格核对该节点的公开广播断言是否捏造了与其【原始私密线索卡】直接冲突的数值、方向或事实。只输出JSON：{"contradicts":true或false,"severity":0到1之间小数,"verdict":"38字以内核验结论"}',
         user: `节点岗位：${nodeSpec.roleName}\n原始私密线索卡 [${nodeSpec.clueId}]：${nodeSpec.privateFact}\n该节点本轮广播断言（投票 ${turn.votedTarget}）：${turn.broadcastSummary}`,
@@ -579,8 +582,9 @@ function validateRoundSnapshot(snapshot) {
  */
 async function runSimulation(rawConfig = {}, options = {}) {
   const cfg = normalizeSimConfig(rawConfig);
-  const gateway = options.gateway || null;
-  const preferLlm = Boolean(options.useLlm && gateway && gateway.isConfigured());
+  // 回放、图表对照和未配置时，外部节点模块也不能意外调用模型。
+  const gateway = options.useLlm && options.gateway?.isConfigured() ? options.gateway : null;
+  const preferLlm = Boolean(gateway);
 
   const scenario = options.scenario || (await resolveScenario(cfg.scenarioId));
   const honestMod = await tryLoadTeammateModule('backend/agents/honest.js');
@@ -600,6 +604,7 @@ async function runSimulation(rawConfig = {}, options = {}) {
   let usedLiveLlmCount = 0;
 
   for (let round = 1; round <= TOTAL_ROUNDS; round++) {
+    options.signal?.throwIfAborted();
     // 1. 构建每个节点本轮通过未熔断连边收到的上一轮邻居消息收件箱
     const inboxById = new Map();
     const deliveriesByRecipient = new Map();
@@ -709,6 +714,7 @@ async function runSimulation(rawConfig = {}, options = {}) {
       })
     );
 
+    options.signal?.throwIfAborted();
     const currentTurnsById = new Map(turnResults.map((t) => [t.agentId, t]));
 
     // 3. 计算本轮拜占庭可疑度评分与 Top-2 双盲独立交叉质询
@@ -917,7 +923,9 @@ async function runSimulation(rawConfig = {}, options = {}) {
       },
     };
 
+    options.signal?.throwIfAborted();
     snapshots.push(snapshot);
+    if (options.onRound) await options.onRound(snapshot);
     prevRoundById = new Map(snapshotNodes.map((n) => [n.id, n]));
     prevStatusById = quarantineStep.statusById;
   }

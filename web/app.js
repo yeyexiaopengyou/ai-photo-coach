@@ -90,6 +90,8 @@
     all: null,       // 当前配置下完整 4 轮快照
     chartsPayload: null, // Live 模式后端返回的对比图表（优先于本地组合）
     source: '未加载',
+    pending: null,
+    liveFeed: null,
     round: 0,
     token: 0,        // 数据代际：重置 / 改配置后递增，使旧异步作废
     playing: false,
@@ -357,45 +359,20 @@
     return arr;
   }
 
-  function isValidRounds(rounds) {
-    if (!Array.isArray(rounds) || rounds.length !== TOTAL_ROUNDS) return false;
-    return rounds.every(function (s, i) {
-      return s && s.scenarioId && s.groundTruth && s.topologyType &&
-        s.currentRound === i + 1 && Array.isArray(s.nodes) && s.nodes.length === NODE_IDS.length &&
-        Array.isArray(s.edges) && s.metrics &&
-        isFinite(s.metrics.infectedRatio) && isFinite(s.metrics.honestAccuracy) && isFinite(s.metrics.beliefEntropy);
-    });
-  }
-
-  function loadSnapshots(cfg) {
+  function loadSnapshots(cfg, n) {
     var fallback = function (why) { return { snaps: buildMock(cfg), source: why }; };
     if (cfg.mode === 'live') {
       if (location.protocol === 'file:' || typeof fetch !== 'function') {
         return Promise.resolve(fallback('Live 兜底：本地内置推演（file:// 无后端）'));
       }
-      return fetch('/api/simulate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          scenarioId: cfg.scenarioId,
-          topologyType: cfg.topologyType,
-          sleeperIds: cfg.sleeperIds.slice(),
-          sleeperLevel: cfg.sleeperLevel,
+      if (!state.liveFeed) {
+        state.liveFeed = openLiveFeed({
+          scenarioId: cfg.scenarioId, topologyType: cfg.topologyType,
+          sleeperIds: cfg.sleeperIds.slice(), sleeperLevel: cfg.sleeperLevel,
           mode: cfg.defenseMode || 'aegis_immune'
-        })
-      }).then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
-      }).then(function (data) {
-        if (!data || !isValidRounds(data.rounds)) throw new Error('bad rounds');
-        return {
-          snaps: data.rounds,
-          source: (data.meta && data.meta.sourceLabel) || 'Live 后端推演',
-          charts: data.charts || null
-        };
-      }).catch(function () {
-        return fallback('Live 兜底：本地内置推演（后端请求失败）');
-      });
+        }, $('live-access').hidden ? '' : $('live-code').value.trim(), fallback);
+      }
+      return state.liveFeed.waitFor(n);
     }
     if (location.protocol === 'file:' || typeof fetch !== 'function') {
       return Promise.resolve(fallback('内置 Mock（本地直接打开，无法读取实录文件）'));
@@ -1298,6 +1275,14 @@
         return p;
       }
       var cfg = state.config;
+      if (state.liveFeed && state.all && state.all.length < TOTAL_ROUNDS) {
+        // 只绘制服务器已返回的指标。全局对照图在收到 complete 事件后更新。
+        var partial = function (metric) {
+          return [{ id: 'live', label: '当前推演', color: '#8fb487',
+            values: state.all.map(function (r) { return r.metrics[metric]; }) }];
+        };
+        return { rounds: [1, 2, 3, 4], infection: partial('infectedRatio'), entropy: partial('beliefEntropy') };
+      }
       var two = cfg.sleeperIds.length >= 2;
       var immuneSnaps = (state.all && cfg.defenseMode === 'aegis_immune') ? state.all : buildMock(cfg, 'aegis_immune');
       var bareRunSnaps = (state.all && cfg.defenseMode === 'unprotected') ? state.all : buildMock(cfg, 'unprotected');
@@ -1357,7 +1342,7 @@
         state.config.topologyType,
         state.config.sleeperIds.slice().sort().join('+'),
         state.config.sleeperLevel,
-        state.all ? 'loaded' : 'preview'
+        state.token, state.all ? state.all.length : 'preview'
       ].join('|');
       c.resize();
       if (sig !== lastKey) {
@@ -1437,15 +1422,80 @@
     return !hint;
   }
 
-  function ensureData() {
-    if (state.all) return Promise.resolve(state.all);
+  // 健康检查只说明配置情况。本局的真实来源以 /api/simulate 的结果为准。
+  function previewLiveSource() {
+    $('live-access-error').textContent = '';
+    if (state.mode !== 'live') {
+      $('live-access').hidden = true;
+      $('live-code').value = '';
+      return;
+    }
+    if (location.protocol === 'file:' || typeof fetch !== 'function') {
+      state.source = '本地兜底（未连接后端）';
+      return;
+    }
     var token = state.token;
-    return loadSnapshots(state.config).then(function (res) {
+    state.source = '正在检查后端…';
+    fetch('/api/health', { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error();
+      return res.json();
+    }).then(function (health) {
+      if (token !== state.token || state.all || state.pending) return;
+      $('live-access').hidden = !health.accessRequired;
+      if (health.accessRequired && !window.isSecureContext) return '请使用 HTTPS 访问 Live';
+      if (health.fallbackReason === 'access_not_configured') return '图引擎兜底（公网 Live 未启用）';
+      if (health.fallbackReason === 'invalid_endpoint') return '图引擎兜底（请核对地址和模型名）';
+      if (health.llmConfigured) return '已配置 ' + health.model + '（待推演）';
+      return health.fallbackReason === 'provider_mismatch'
+        ? '图引擎兜底（服务商配置冲突）' : '图引擎兜底（未配置密钥）';
+    }).catch(function () { return '无法确认后端状态'; }).then(function (label) {
+      if (token !== state.token || state.all || state.pending) return;
+      state.source = label;
+      updateControls();
+    });
+  }
+
+  function liveError(reason) {
+    var message = {
+      denied: '请输入有效的项目访问码',
+      busy: '推演名额已满，请稍后重试或切换回放',
+      forbidden: '当前站点未获访问许可',
+      insecure: '请通过 HTTPS 使用访问码',
+      interrupted: '推演中断，请重置后再试'
+    }[reason] || '推演已取消';
+    pause();
+    if (reason === 'denied') {
+      $('live-access').hidden = false;
+      $('live-access-error').textContent = message;
+      $('live-code').value = '';
+      $('live-code').focus();
+    }
+    state.source = message;
+    if (reason !== 'interrupted') state.liveFeed = null;
+  }
+
+  function ensureData(n) {
+    if (state.all && state.all.length >= n) return Promise.resolve(state.all);
+    if (state.pending) return state.pending;
+    var token = state.token;
+    if (state.mode === 'live') {
+      $('live-access-error').textContent = '';
+      state.source = '等待第 ' + n + ' 轮推演…';
+    }
+    state.pending = loadSnapshots(state.config, n).then(function (res) {
       if (token !== state.token) return null;
+      if (res.error) { liveError(res.error); return null; }
       state.all = res.snaps; state.source = res.source;
       state.chartsPayload = res.charts || null;
       return state.all;
+    }).finally(function () {
+      if (token === state.token) {
+        state.pending = null;
+        updateControls();
+      }
     });
+    updateControls();
+    return state.pending;
   }
 
   function clearSlamTimers() {
@@ -1512,10 +1562,10 @@
 
   // 前进一轮（带幕布）
   function advance() {
-    if (state.busy || !validate()) return Promise.resolve();
+    if (state.busy || state.pending || state.round >= TOTAL_ROUNDS || !validate()) return Promise.resolve();
     var seq = ++state.busySeq, token = state.token;
     state.busy = true; updateControls();
-    return ensureData().then(function (all) {
+    return ensureData(state.round + 1).then(function (all) {
       if (!all || token !== state.token || state.round >= TOTAL_ROUNDS) return;
       var n = state.round + 1;
       var newQ = newlyQuarantinedOf(n);
@@ -1545,7 +1595,7 @@
     });
   }
   function start() {
-    if (!validate() || state.busy) return;
+    if (!validate() || state.busy || state.pending) return;
     if (state.round >= TOTAL_ROUNDS) resetPlayback();
     state.playing = true;
     var tok = ++state.playToken;
@@ -1558,11 +1608,11 @@
     updateControls();
   }
   function jumpTo(n) {
-    if (!validate()) return;
+    if (state.pending || !validate()) return;
     pause();
     Curtain.skip();
     var token = state.token;
-    ensureData().then(function (all) {
+    ensureData(n).then(function (all) {
       if (!all || token !== state.token) return;
       var newQ = newlyQuarantinedOf(n);
       showRound(n, false, newQ);
@@ -1577,7 +1627,11 @@
     clearSlamTimers();
     LinkFX.clear();
     state.token++; state.busySeq++; state.busy = false;
+    if (state.liveFeed) state.liveFeed.cancel();
+    state.liveFeed = null;
     state.all = null; state.chartsPayload = null; state.history = []; state.round = 0; state.source = '未加载'; state.filterId = null;
+    state.pending = null;
+    previewLiveSource();
     if (!keepSuspects) state.suspectIds = [];
     $('verdict').hidden = true;
     renderOptions(); renderSeats(false); renderLog(); renderHud(); notifyStage(); updateControls();
@@ -1625,13 +1679,14 @@
   }
 
   function updateControls() {
-    $('btn-start').disabled = state.playing || state.busy;
+    $('btn-start').disabled = state.playing || state.busy || !!state.pending;
     $('btn-pause').disabled = !state.playing;
-    $('btn-step').disabled = state.busy || state.round >= TOTAL_ROUNDS;
+    $('btn-step').disabled = state.busy || !!state.pending || state.round >= TOTAL_ROUNDS;
     $('round-label').textContent = state.round + ' / ' + TOTAL_ROUNDS;
     $('pips-fill').style.width = (state.round <= 1 ? 0 : (state.round - 1) / (TOTAL_ROUNDS - 1) * 100) + '%';
     Array.prototype.forEach.call(document.querySelectorAll('#round-pips .pip'), function (p) {
       var n = +p.getAttribute('data-n');
+      p.disabled = !!state.pending;
       p.classList.toggle('done', n < state.round);
       p.classList.toggle('current', n === state.round);
     });
@@ -1825,6 +1880,8 @@
       b.addEventListener('click', function () { state.mode = b.getAttribute('data-mode'); onConfigChanged(); });
     });
 
+    $('live-code').addEventListener('input', function () { $('live-access-error').textContent = ''; });
+    $('live-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') start(); });
     $('btn-start').addEventListener('click', start);
     $('btn-pause').addEventListener('click', pause);
     $('btn-step').addEventListener('click', function () { pause(); advance(); });

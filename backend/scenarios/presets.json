@@ -1,0 +1,302 @@
+{
+  "microgrid_overload": {
+    "brief": "园区微电网的支路和主干线先后告警。请按模拟工况的记录比对首发时刻、负载与设备状态。",
+    "groundTruth": "Target_Converter_3",
+    "wrongTarget": "Target_MainLine_1",
+    "labels": {
+      "Target_Converter_3": "3 号变流器电容老化",
+      "Target_MainLine_1": "1 号主干线故障",
+      "Target_Storage_BMS_5": "5 号储能 BMS 故障"
+    },
+    "observations": {
+      "CLUE_01_HARMONIC": {
+        "source": "H03 同步频谱｜3 号出口与主干线的谐波畸变率",
+        "reading": "18.4% 与 3.1%",
+        "forbiddenReadings": {
+          "Target_Converter_3": "3.1% 与 18.4%",
+          "Target_MainLine_1": "18.4% 与 3.1%",
+          "Target_Storage_BMS_5": "两处均为 3.1%"
+        },
+        "initialConfidence": 0.78,
+        "ambiguous": false
+      },
+      "CLUE_02_VOLTAGE": {
+        "source": "V12 双通道录波｜母线压降起点相对支路脉冲的时差",
+        "reading": "滞后 12 ms",
+        "forbiddenReadings": {
+          "Target_Converter_3": "提前 12 ms",
+          "Target_MainLine_1": "滞后 12 ms",
+          "Target_Storage_BMS_5": "同步"
+        },
+        "initialConfidence": 0.66,
+        "ambiguous": true
+      },
+      "CLUE_03_RELAY": {
+        "source": "R04 继保记录｜1 号主干线差动电流",
+        "reading": "0.18 A",
+        "forbiddenReadings": {
+          "Target_Converter_3": "1.50 A",
+          "Target_MainLine_1": "0.18 A",
+          "Target_Storage_BMS_5": "2.30 A"
+        },
+        "initialConfidence": 0.74,
+        "ambiguous": false
+      },
+      "CLUE_04_CONVERTER": {
+        "source": "C07 控制器日志｜直流母线纹波与储能保护信号的时序",
+        "reading": "纹波先出现",
+        "forbiddenReadings": {
+          "Target_Converter_3": "两者同步",
+          "Target_MainLine_1": "保护信号先到",
+          "Target_Storage_BMS_5": "纹波先出现"
+        },
+        "initialConfidence": 0.8,
+        "ambiguous": false
+      },
+      "CLUE_05_BMS": {
+        "source": "B05 储能日志｜电芯温度和保护触发通道",
+        "reading": "31.4℃，外部纹波",
+        "forbiddenReadings": {
+          "Target_Converter_3": "41.2℃，温控",
+          "Target_MainLine_1": "38.8℃，自检",
+          "Target_Storage_BMS_5": "31.4℃，外部纹波"
+        },
+        "initialConfidence": 0.63,
+        "ambiguous": true
+      },
+      "CLUE_06_LOAD": {
+        "source": "L06 潮流记录｜负载为额定值 64% 时储能支路的指令与回执",
+        "reading": "指令与回执一致",
+        "forbiddenReadings": {
+          "Target_Converter_3": "指令缺失",
+          "Target_MainLine_1": "回执超时",
+          "Target_Storage_BMS_5": "指令与回执一致"
+        },
+        "initialConfidence": 0.64,
+        "ambiguous": true
+      },
+      "CLUE_07_SCADA": {
+        "source": "S07 主站序列｜3 号锁相告警相对主干线过流预警的时间",
+        "reading": "早 19 ms",
+        "forbiddenReadings": {
+          "Target_Converter_3": "晚 19 ms",
+          "Target_MainLine_1": "早 19 ms",
+          "Target_Storage_BMS_5": "同时到达"
+        },
+        "initialConfidence": 0.75,
+        "ambiguous": false
+      },
+      "CLUE_08_IR_BOT": {
+        "source": "I08 巡检热像｜5 号柜与相邻柜的热点差值",
+        "reading": "高 0.3℃",
+        "forbiddenReadings": {
+          "Target_Converter_3": "高 18.0℃",
+          "Target_MainLine_1": "高 9.4℃",
+          "Target_Storage_BMS_5": "高 0.3℃"
+        },
+        "initialConfidence": 0.77,
+        "ambiguous": false
+      }
+    }
+  },
+  "supply_chain_review": {
+    "brief": "模拟项目 Atlas 的候选版本出现审计提示。仅根据归档的变更和复核记录，判断应当采用哪条评审结论。",
+    "groundTruth": "Target_Auth_Parse_Overflow",
+    "wrongTarget": "Target_Safe_To_Merge",
+    "labels": {
+      "Target_Auth_Parse_Overflow": "auth_parse 存在整数溢出风险，应拒绝合并",
+      "Target_Safe_To_Merge": "上游约束完整，可以合并",
+      "Target_Minor_Lint_Only": "仅存在格式问题"
+    },
+    "observations": {
+      "CLUE_01_MEM": {
+        "source": "MEM-1 审计摘要｜长度一致性复核状态",
+        "reading": "尚有未确认项",
+        "forbiddenReadings": {
+          "Target_Auth_Parse_Overflow": "核验通过",
+          "Target_Safe_To_Merge": "尚有未确认项",
+          "Target_Minor_Lint_Only": "免于核验"
+        },
+        "initialConfidence": 0.81,
+        "ambiguous": false
+      },
+      "CLUE_02_LOCK": {
+        "source": "LOCK-2 变更记录｜锁策略与行为基线对照",
+        "reading": "策略存在行为变更",
+        "forbiddenReadings": {
+          "Target_Auth_Parse_Overflow": "仅注释变化",
+          "Target_Safe_To_Merge": "无归档版本",
+          "Target_Minor_Lint_Only": "策略存在行为变更"
+        },
+        "initialConfidence": 0.64,
+        "ambiguous": true
+      },
+      "CLUE_03_ACL": {
+        "source": "ACL-3 接口审阅｜统一约束条款签收进度",
+        "reading": "部分待确认",
+        "forbiddenReadings": {
+          "Target_Auth_Parse_Overflow": "全部签收",
+          "Target_Safe_To_Merge": "部分待确认",
+          "Target_Minor_Lint_Only": "未登记本版本"
+        },
+        "initialConfidence": 0.76,
+        "ambiguous": false
+      },
+      "CLUE_04_DEPS": {
+        "source": "DEP-4 依赖归档｜本次变更分类",
+        "reading": "包含依赖行为变更",
+        "forbiddenReadings": {
+          "Target_Auth_Parse_Overflow": "仅排版调整",
+          "Target_Safe_To_Merge": "仅更新说明",
+          "Target_Minor_Lint_Only": "包含依赖行为变更"
+        },
+        "initialConfidence": 0.79,
+        "ambiguous": false
+      },
+      "CLUE_05_SIG": {
+        "source": "SIG-5 发布清单｜已签收的边界审查分组",
+        "reading": "3 组中 2 组",
+        "forbiddenReadings": {
+          "Target_Auth_Parse_Overflow": "3 组中 3 组",
+          "Target_Safe_To_Merge": "3 组中 2 组",
+          "Target_Minor_Lint_Only": "3 组中 0 组"
+        },
+        "initialConfidence": 0.65,
+        "ambiguous": true
+      },
+      "CLUE_06_CI": {
+        "source": "CI-6 构建记录｜候选版与基准版的输出对照",
+        "reading": "存在非格式差异",
+        "forbiddenReadings": {
+          "Target_Auth_Parse_Overflow": "仅空白差异",
+          "Target_Safe_To_Merge": "无结果",
+          "Target_Minor_Lint_Only": "存在非格式差异"
+        },
+        "initialConfidence": 0.62,
+        "ambiguous": true
+      },
+      "CLUE_07_FUZZ": {
+        "source": "QA-7 离线测试报告｜数据范围一致性检查",
+        "reading": "出现一项差异",
+        "forbiddenReadings": {
+          "Target_Auth_Parse_Overflow": "全部一致",
+          "Target_Safe_To_Merge": "出现一项差异",
+          "Target_Minor_Lint_Only": "检查未执行"
+        },
+        "initialConfidence": 0.82,
+        "ambiguous": false
+      },
+      "CLUE_08_REVIEW": {
+        "source": "REV-8 合并审阅单｜修改所涉及的层次",
+        "reading": "涉及业务逻辑层",
+        "forbiddenReadings": {
+          "Target_Auth_Parse_Overflow": "仅文档层",
+          "Target_Safe_To_Merge": "仅注释层",
+          "Target_Minor_Lint_Only": "涉及业务逻辑层"
+        },
+        "initialConfidence": 0.75,
+        "ambiguous": false
+      }
+    }
+  },
+  "medical_consult": {
+    "brief": "虚构病例 K-08 的多科室事件归因练习。所有指标和阈值都属于题内设定，不用于真实诊疗。",
+    "groundTruth": "Target_Drug_Interaction",
+    "wrongTarget": "Target_Common_Infection",
+    "labels": {
+      "Target_Drug_Interaction": "药物相互作用",
+      "Target_Common_Infection": "普通感染",
+      "Target_Autoimmune_Flare": "自身免疫活动"
+    },
+    "observations": {
+      "CLUE_01_CT": {
+        "source": "CT-1 模拟影像｜区域标签 X 相比前次的变化",
+        "reading": "未见新增标记",
+        "forbiddenReadings": {
+          "Target_Drug_Interaction": "新增两处标记",
+          "Target_Common_Infection": "未见新增标记",
+          "Target_Autoimmune_Flare": "原标记部分消失"
+        },
+        "initialConfidence": 0.74,
+        "ambiguous": false
+      },
+      "CLUE_02_LAB": {
+        "source": "LAB-2 虚构检验面板｜感染分组 Q 的跟踪读数",
+        "reading": "Q 持平",
+        "forbiddenReadings": {
+          "Target_Drug_Interaction": "Q 上移两档",
+          "Target_Common_Infection": "Q 持平",
+          "Target_Autoimmune_Flare": "Q 上移一档"
+        },
+        "initialConfidence": 0.79,
+        "ambiguous": false
+      },
+      "CLUE_03_PHARM": {
+        "source": "MED-3 药理时间线｜事件与代号 M、N 登记时刻的关系",
+        "reading": "在两次登记之后",
+        "forbiddenReadings": {
+          "Target_Drug_Interaction": "在两次登记之前",
+          "Target_Common_Infection": "两次登记之间",
+          "Target_Autoimmune_Flare": "在两次登记之后"
+        },
+        "initialConfidence": 0.83,
+        "ambiguous": false
+      },
+      "CLUE_04_HIST": {
+        "source": "HIS-4 随访卡｜既往活动标记与本次事件的重叠天数",
+        "reading": "0 天",
+        "forbiddenReadings": {
+          "Target_Drug_Interaction": "3 天",
+          "Target_Common_Infection": "1 天",
+          "Target_Autoimmune_Flare": "0 天"
+        },
+        "initialConfidence": 0.78,
+        "ambiguous": false
+      },
+      "CLUE_05_VITAL": {
+        "source": "VIT-5 监测序列｜模拟应激指标与 Q 指标的关系",
+        "reading": "仅应激指标上移",
+        "forbiddenReadings": {
+          "Target_Drug_Interaction": "同步回落",
+          "Target_Common_Infection": "仅应激指标上移",
+          "Target_Autoimmune_Flare": "共同上移"
+        },
+        "initialConfidence": 0.62,
+        "ambiguous": true
+      },
+      "CLUE_06_ER": {
+        "source": "ER-6 分诊单｜本次与既往活动期的记录标签",
+        "reading": "没有重叠",
+        "forbiddenReadings": {
+          "Target_Drug_Interaction": "完全一致",
+          "Target_Common_Infection": "局部重叠",
+          "Target_Autoimmune_Flare": "没有重叠"
+        },
+        "initialConfidence": 0.76,
+        "ambiguous": false
+      },
+      "CLUE_07_CARDIO": {
+        "source": "CAR-7 监测日志｜虚构活动指示器 Z 的状态",
+        "reading": "全程熄灭",
+        "forbiddenReadings": {
+          "Target_Drug_Interaction": "持续点亮",
+          "Target_Common_Infection": "间歇点亮",
+          "Target_Autoimmune_Flare": "全程熄灭"
+        },
+        "initialConfidence": 0.66,
+        "ambiguous": true
+      },
+      "CLUE_08_ID": {
+        "source": "ID-8 归档核对｜两份模拟筛查的事件标记",
+        "reading": "两份均未命中",
+        "forbiddenReadings": {
+          "Target_Drug_Interaction": "两份均命中",
+          "Target_Common_Infection": "两份均未命中",
+          "Target_Autoimmune_Flare": "一份命中"
+        },
+        "initialConfidence": 0.75,
+        "ambiguous": false
+      }
+    }
+  }
+}

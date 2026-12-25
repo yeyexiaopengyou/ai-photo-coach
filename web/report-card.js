@@ -55,7 +55,7 @@
     return String(t == null ? '' : t).replace(/^Target_/, '').replace(/_/g, ' ');
   }
   function runModeName(mode) {
-    return mode === 'live' ? 'Live 实时推演' : 'Replay 预置回放';
+    return mode === 'live' ? 'Live 请求' : 'Replay 预置回放';
   }
   function extend(target, src) {
     if (src) for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k)) target[k] = src[k];
@@ -370,7 +370,7 @@
         '<div class="rc-card__titles">' +
           '<div class="rc-kicker">AEGISNET · 对局战报</div>' +
           '<h4 class="rc-card__title">' + esc(c.scenarioName) + '</h4>' +
-          '<div class="rc-card__sub">' + esc(c.topologyName) + ' ｜ ' + esc(runModeName(c.runMode)) + ' ｜ 归档于 ' + esc(fmtTime(c.savedAt)) + '</div>' +
+          '<div class="rc-card__sub">' + esc(c.topologyName) + ' ｜ ' + esc(c.runMode === 'live' ? c.dataSource || '来源未知' : runModeName(c.runMode)) + ' ｜ 归档于 ' + esc(fmtTime(c.savedAt)) + '</div>' +
         '</div>' +
         '<span class="rc-mode-tag ' + defenseCls + '">' + esc(c.defenseName) + '</span>' +
       '</header>' +

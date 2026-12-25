@@ -16,6 +16,8 @@ const {
 } = require('./index');
 
 const { createApiServer } = require('../server');
+const { randomUUID } = require('node:crypto');
+const { validateRoundSnapshot } = require('../graph-immune');
 
 function startTestServer(options = {}) {
   const config = readGatewayConfig({ HOST: '127.0.0.1', PORT: '0', ...(options.env || {}) });
@@ -36,6 +38,151 @@ function startTestServer(options = {}) {
     });
   });
 }
+
+const liveScenario = {
+  scenarioId: 'microgrid_overload',
+  topologyType: 'small_world',
+  sleeperIds: ['node_3'],
+  sleeperLevel: 2,
+  mode: 'aegis_immune',
+};
+
+async function simulate(ctx, extra = {}) {
+  const res = await fetch(ctx.baseUrl + '/api/simulate', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...liveScenario, ...extra }),
+  });
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.rounds.length, 4);
+  assert.ok(data.rounds.every(r => validateRoundSnapshot(r).ok));
+  assert.ok(data.charts.infection && data.charts.entropy && data.charts.tolerance);
+  return data;
+}
+
+test('Live: a provider key cannot inherit a different vendor URL from the template', () => {
+  const template = parseEnvText(fs.readFileSync(path.join(__dirname, 'env.example'), 'utf8'));
+  const env = { ...template, DASHSCOPE_API_KEY: randomUUID() };
+  const cfg = readGatewayConfig(env);
+  assert.equal(cfg.provider, 'qwen');
+  assert.equal(cfg.baseUrl, 'https://dashscope.aliyuncs.com/compatible-mode/v1');
+  assert.equal(cfg.model, 'qwen-plus');
+  const conflict = readGatewayConfig({ ...env, LLM_BASE_URL: 'https://api.deepseek.com/v1' });
+  const status = createLlmGateway({ config: conflict }).status();
+  assert.equal(status.llmConfigured, false);
+  assert.equal(status.fallbackReason, SAFE_REASONS.PROVIDER_MISMATCH);
+});
+
+test('Live: DeepSeek requests short structured replies at its own endpoint', async () => {
+  let body, endpoint;
+  const config = readGatewayConfig({ DEEPSEEK_API_KEY: randomUUID(), LLM_BASE_URL: 'https://api.deepseek.com' });
+  const gateway = createLlmGateway({ config, fetchImpl: async (url, options) => {
+    endpoint = url;
+    body = JSON.parse(options.body);
+    return Response.json({ choices: [{ message: { content: '{"ok":true}' } }] });
+  } });
+  await gateway.chatJson({ user: '返回 JSON' });
+  assert.equal(endpoint, 'https://api.deepseek.com/v1/chat/completions');
+  assert.equal(body.model, 'deepseek-flash');
+  assert.equal(body.thinking.type, 'disabled');
+  assert.equal(body.response_format.type, 'json_object');
+});
+
+test('Live: configured, missing, replay, mixed and successful runs have different sources', async t => {
+  const key = randomUUID();
+  const offline = await startTestServer();
+  t.after(offline.close);
+  const fallback = await simulate(offline);
+  assert.equal(fallback.meta.mode, 'deterministic_fallback');
+  assert.equal(fallback.meta.fallbackReason, 'missing_credentials');
+  assert.equal(fallback.meta.model, null);
+  assert.match(fallback.meta.sourceLabel, /未配置密钥/);
+
+  let requests = 0;
+  let validRequest = true;
+  const ctx = await startTestServer({
+    env: { LLM_API_KEY: key, LLM_MODEL: 'test-model', LLM_BASE_URL: 'https://test.invalid/v1/' },
+    fetchImpl: async (url, init) => {
+      const request = JSON.parse(init.body);
+      validRequest &&= url === 'https://test.invalid/v1/chat/completions' &&
+        init.headers.Authorization === 'Bearer ' + key && init.redirect === 'error' &&
+        request.model === 'test-model' && !request.thinking && !init.body.includes(key);
+      const result = ++requests === 1 ? {} : {
+        votedTarget: 'Target_Converter_3', confidence: 0.85,
+        broadcastSummary: '测试发言 ' + requests, contradicts: false,
+      };
+      return Response.json({ choices: [{ message: { content: JSON.stringify(result) } }] });
+    },
+  });
+  t.after(ctx.close);
+  const health = await (await fetch(ctx.baseUrl + '/api/health')).json();
+  assert.equal(health.llmConfigured, true);
+  assert.equal(health.mode, 'configured');
+  const replay = await simulate(ctx, { preferReplay: true });
+  assert.equal(replay.meta.fallbackReason, 'prefer_replay');
+  assert.equal(requests, 0);
+  const mixed = await simulate(ctx);
+  assert.equal(mixed.meta.mode, 'mixed');
+  assert.equal(mixed.meta.fallbackReason, 'invalid_model_json');
+  assert.equal(mixed.meta.llmCalls.failed, 1);
+  assert.equal(mixed.meta.llmCalls.succeeded, requests - 1);
+  assert.match(mixed.meta.sourceLabel, /部分降级/);
+  const live = await simulate(ctx);
+  assert.equal(live.meta.mode, 'live_llm');
+  assert.equal(live.meta.llmCalls.failed, 0);
+  assert.equal(live.meta.fallbackReason, null);
+  assert.match(live.meta.sourceLabel, /test-model/);
+  assert.match(live.rounds[0].nodes[0].latestMessage, /测试发言/);
+  assert.ok(validRequest);
+  assert.ok(!JSON.stringify([health, mixed, live]).includes(key));
+});
+
+for (const [status, reason] of [[401, 'auth_error'], [429, 'rate_or_quota_limited']]) {
+  test('Live: HTTP ' + status + ' keeps the cause, cools queued calls and hides upstream details', async t => {
+    let sent = 0;
+    const key = randomUUID();
+    const ctx = await startTestServer({
+      env: { DEEPSEEK_API_KEY: key, LLM_MAX_CONCURRENCY: '1' },
+      fetchImpl: async () => {
+        sent++;
+        return new Response(key, { status });
+      },
+    });
+    t.after(ctx.close);
+    const data = await simulate(ctx);
+    const health = await (await fetch(ctx.baseUrl + '/api/health')).json();
+    assert.equal(sent, 1);
+    assert.equal(data.meta.mode, 'deterministic_fallback');
+    assert.equal(data.meta.fallbackReason, reason);
+    assert.doesNotMatch(data.meta.sourceLabel, /未配置密钥/);
+    assert.equal(health.fallbackReason, reason);
+    assert.ok(!JSON.stringify([health, data]).includes(key));
+    assert.equal((await simulate(ctx)).meta.fallbackReason, 'cooldown_active');
+    assert.equal(sent, 1);
+  });
+}
+
+test('Live: timeout and secret echoed by the upstream are never presented as live output', async t => {
+  const key = randomUUID();
+  let timedOut = true;
+  const ctx = await startTestServer({
+    env: { OPENAI_API_KEY: key },
+    fetchImpl: async () => {
+      if (timedOut) throw new DOMException('aborted', 'AbortError');
+      const content = JSON.stringify({ votedTarget: 'Target_Converter_3', broadcastSummary: key, contradicts: false });
+      return Response.json({ choices: [{ message: { content } }] });
+    },
+  });
+  t.after(ctx.close);
+  const timeout = await simulate(ctx);
+  assert.equal(timeout.meta.mode, 'deterministic_fallback');
+  assert.equal(timeout.meta.fallbackReason, 'timeout');
+  timedOut = false;
+  const echo = await simulate(ctx);
+  assert.equal(echo.meta.mode, 'deterministic_fallback');
+  assert.equal(echo.meta.fallbackReason, 'invalid_model_json');
+  assert.ok(!JSON.stringify(echo).includes(key));
+});
 
 test('gateway: extractJsonObject strips <think> blocks, markdown fences, and trailing prose', () => {
   const raw = `
@@ -60,12 +207,13 @@ test('gateway: extractJsonObject strips <think> blocks, markdown fences, and tra
 });
 
 test('gateway: readGatewayConfig auto-detects DeepSeek/Qwen providers and cloud 0.0.0.0 binding', () => {
-  const env = parseEnvText('DEEPSEEK_API_KEY="sk-test-1,sk-test-2"\nRAILWAY_ENVIRONMENT=production\nPORT=7860');
+  const env = parseEnvText('DEEPSEEK_API_KEY="sk-test-1,sk-test-2"\nRAILWAY_ENVIRONMENT=production\nPORT=7860\nLIVE_ACCESS_CODE=' + randomUUID());
   const cfg = readGatewayConfig(env);
 
   assert.equal(cfg.host, '0.0.0.0');
   assert.equal(cfg.port, 7860);
   assert.equal(cfg.provider, 'deepseek');
+  assert.equal(cfg.model, 'deepseek-flash');
   assert.equal(cfg.baseUrl, 'https://api.deepseek.com/v1');
   assert.deepEqual(cfg.apiKeys, ['sk-test-1', 'sk-test-2']);
 });
@@ -86,9 +234,10 @@ test('gateway: rotates multiple keys and enters cooldown on HTTP 429 without lea
     );
   };
 
-  const cfg = readGatewayConfig({ LLM_API_KEYS: 'key_alpha,key_beta', LLM_COOLDOWN_MS: '30000' });
+  const cfg = readGatewayConfig({ LLM_PROVIDER: 'openai', LLM_API_KEYS: 'key_alpha,key_beta', LLM_COOLDOWN_MS: '30000' });
   const gw = createLlmGateway({ config: cfg, fetchImpl: fakeFetch, now: () => nowMs });
 
+  gw.status(); // 探活不能消耗一次密钥轮换。
   // 第 1 次调用 key_alpha 命中 429 进入冷却
   await assert.rejects(() => gw.chatJson({ user: 'hi' }), (err) => {
     assert.equal(err.reason, SAFE_REASONS.RATE_LIMITED);

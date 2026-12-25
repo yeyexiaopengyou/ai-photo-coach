@@ -1,6 +1,7 @@
 'use strict';
 
 const http = require('node:http');
+const { timingSafeEqual } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
@@ -9,6 +10,7 @@ const {
   loadBackendEnv,
   readGatewayConfig,
   createLlmGateway,
+  SAFE_REASONS,
   createReplayStore,
 } = require('./gateway');
 
@@ -53,23 +55,43 @@ function sendJson(res, status, payload) {
   res.end(body);
 }
 
-function applyCors(req, res, origins) {
+function applyCors(req, res, config) {
   const origin = req.headers.origin;
-  if (origins.includes('*')) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    return true;
-  }
   res.setHeader('Vary', 'Origin');
   if (!origin) return true;
-  if (origins.includes(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    return true;
-  }
-  return false;
+  const allowed = config.corsOrigins || [];
+  const sameHost = origin === 'https://' + req.headers.host ||
+    (!config.isPublic && origin === 'http://' + req.headers.host);
+  if (allowed.length ? !allowed.includes(origin) : !sameHost) return false;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  return true;
+}
+
+// 单进程共享的两道限制分别约束整局推演和单位时间开局数。回放不占用付费名额。
+function createLiveGate(config) {
+  const starts = [];
+  let active = 0;
+  const expected = Buffer.from('Bearer ' + config.accessCode);
+  return function enter(req, res) {
+    if (config.requireAccess) {
+      const supplied = Buffer.from(req.headers.authorization || '');
+      if (!config.accessCode || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+        throw new RequestError('Live access code required', 'access_denied', 401);
+      }
+    }
+    const now = Date.now();
+    while (starts.length && now - starts[0] >= 60000) starts.shift();
+    if (active >= config.maxGames || starts.length >= config.startsPerMinute) {
+      const delay = active >= config.maxGames ? 3 : Math.ceil((starts[0] + 60000 - now) / 1000);
+      res.setHeader('Retry-After', String(delay));
+      throw new RequestError('Live capacity reached', 'live_busy', 429);
+    }
+    active++;
+    starts.push(now);
+    return () => { active--; };
+  };
 }
 
 function readRequestJson(req) {
@@ -154,6 +176,62 @@ function parseQueryConfig(searchParams) {
   });
 }
 
+const FALLBACK_LABELS = {
+  invalid_endpoint: '请核对服务地址和模型名',
+  access_not_configured: '公网 Live 未启用',
+  [SAFE_REASONS.MISSING_CREDENTIALS]: '未配置密钥',
+  [SAFE_REASONS.PROVIDER_MISMATCH]: '服务商与地址不匹配',
+  [SAFE_REASONS.AUTH_ERROR]: '认证失败',
+  [SAFE_REASONS.RATE_LIMITED]: '限流或额度不足',
+  [SAFE_REASONS.COOLDOWN_ACTIVE]: '密钥冷却中',
+  [SAFE_REASONS.TIMEOUT]: '模型超时',
+  [SAFE_REASONS.NETWORK_ERROR]: '连接失败',
+  [SAFE_REASONS.UPSTREAM_ERROR]: '上游服务异常',
+  [SAFE_REASONS.INVALID_JSON]: '模型回复格式错误',
+  prefer_replay: '已指定本地推演',
+};
+
+// 逐局记录发言和质询，避免用共享网关的最后一次请求推断整局数据来源。
+function createRunGateway(gateway, preferReplay, signal) {
+  const enabled = !preferReplay && gateway.isConfigured();
+  let fallbackReason = preferReplay ? 'prefer_replay' : (enabled ? null : gateway.status().fallbackReason);
+  const usage = { succeeded: 0, failed: 0 };
+  return {
+    gateway: enabled ? {
+      isConfigured: () => true,
+      status: () => gateway.status(),
+      async chatJson(request) {
+        try {
+          signal.throwIfAborted();
+          const reply = await gateway.chatJson({ ...request, signal });
+          usage.succeeded++;
+          return reply;
+        } catch (err) {
+          usage.failed++;
+          if (!fallbackReason || fallbackReason === SAFE_REASONS.COOLDOWN_ACTIVE) {
+            fallbackReason = Object.values(SAFE_REASONS).includes(err?.reason)
+              ? err.reason : SAFE_REASONS.UPSTREAM_ERROR;
+          }
+          throw err;
+        }
+      },
+    } : null,
+    metadata(config) {
+      const used = usage.succeeded > 0;
+      const mode = !used ? 'deterministic_fallback' : usage.failed ? 'mixed' : 'live_llm';
+      const label = FALLBACK_LABELS[fallbackReason] || '未调用模型';
+      const sourceLabel = !used ? `图引擎兜底（${label}）`
+        : usage.failed ? `部分降级（${label}）· ${config.provider} / ${config.model}`
+          : `Live · ${config.provider} / ${config.model}`;
+      return {
+        mode, sourceLabel, fallbackReason, llmCalls: usage,
+        provider: used ? config.provider : null,
+        model: used ? config.model : null,
+      };
+    },
+  };
+}
+
 function createApiServer(options = {}) {
   const config = options.config || readGatewayConfig();
   const gateway = options.gateway || createLlmGateway({ config, fetchImpl: options.fetchImpl });
@@ -161,8 +239,69 @@ function createApiServer(options = {}) {
   const webDir = path.join(config.rootDir || ROOT_DIR, 'web');
   const dataDir = path.join(config.rootDir || ROOT_DIR, 'data');
 
+  const enterLive = createLiveGate(config);
+
+  async function simulate(req, res) {
+    const startedAt = Date.now();
+    const body = await readRequestJson(req);
+    const cfg = normalizeSimConfig(body);
+    const controller = new AbortController();
+    const { signal } = controller;
+    const run = createRunGateway(gateway, body.preferReplay === true, signal);
+    if (res.destroyed) return;
+    const release = run.gateway ? enterLive(req, res) : null;
+    const stream = req.headers.accept?.split(',').some(s => s.trim() === 'application/x-ndjson');
+    const writeEvent = event => res.write(JSON.stringify(event) + '\n');
+    let heartbeat;
+    res.once('close', () => { if (!res.writableEnded) controller.abort(); });
+    try {
+      if (stream) {
+        res.writeHead(200, {
+          'Content-Type': 'application/x-ndjson; charset=utf-8',
+          'Cache-Control': 'no-store, no-transform',
+          'X-Accel-Buffering': 'no',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.flushHeaders();
+        heartbeat = setInterval(() => { if (!signal.aborted) res.write('\n'); }, 12000);
+      }
+      const primary = await runSimulation(cfg, {
+        gateway: run.gateway, useLlm: Boolean(run.gateway), signal,
+        onRound: stream ? round => writeEvent({ type: 'round', round, meta: run.metadata(config) }) : undefined,
+      });
+      signal.throwIfAborted();
+      const opposite = { ...cfg, mode: cfg.mode === 'aegis_immune' ? 'unprotected' : 'aegis_immune' };
+      const other = replayStore.findRounds(opposite) ||
+        (await runSimulation(opposite, { useLlm: false, signal })).rounds;
+      const aegisRounds = cfg.mode === 'aegis_immune' ? primary.rounds : other;
+      const baselineRounds = cfg.mode === 'unprotected' ? primary.rounds : other;
+      const charts = await buildComparisonCharts(cfg, { aegisRounds, bareRounds: baselineRounds });
+      signal.throwIfAborted();
+      const result = {
+        consensus: primary.consensus,
+        charts,
+        meta: { ...run.metadata(config), durationMs: Date.now() - startedAt, config: cfg },
+      };
+      if (stream) {
+        writeEvent({ type: 'complete', ...result });
+        res.end();
+      } else {
+        sendJson(res, 200, { rounds: primary.rounds, baselineRounds, ...result });
+      }
+    } finally {
+      clearInterval(heartbeat);
+      release?.();
+    }
+  }
+
   const server = http.createServer(async (req, res) => {
-    const parsedUrl = new URL(req.url || '/', 'http://localhost');
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(req.url || '/', 'http://localhost');
+    } catch {
+      sendJson(res, 400, { error: { code: 'bad_url' } });
+      return;
+    }
     const pathname = parsedUrl.pathname;
 
     // 1. 静态前端与公开数据路由（支持 / -> /app/、/web/* 以及 ../data/sample-replays.json）
@@ -191,7 +330,7 @@ function createApiServer(options = {}) {
     }
 
     // 2. API 路由统一 CORS 与预检处理
-    const allowedOrigin = applyCors(req, res, config.corsOrigins);
+    const allowedOrigin = applyCors(req, res, config);
     if (!allowedOrigin) {
       sendJson(res, 403, { error: { code: 'origin_not_allowed', message: 'Origin is not allowed' } });
       return;
@@ -217,6 +356,7 @@ function createApiServer(options = {}) {
           status: 'ok',
           mode: gw.mode,
           llmConfigured: gw.llmConfigured,
+          accessRequired: gw.llmConfigured && config.requireAccess,
           provider: gw.provider,
           model: gw.model,
           fallbackReason: gw.fallbackReason,
@@ -296,49 +436,17 @@ function createApiServer(options = {}) {
           sendJson(res, 405, { error: { code: 'method_not_allowed', message: 'Only POST and OPTIONS are supported' } });
           return;
         }
-        const startedAt = Date.now();
-        const body = await readRequestJson(req);
-        const cfg = normalizeSimConfig(body);
-        const wantLlm = body.preferReplay === true ? false : gateway.isConfigured();
-
-        const primarySim = await runSimulation(cfg, { gateway, useLlm: wantLlm });
-        const oppositeMode = cfg.mode === 'aegis_immune' ? 'unprotected' : 'aegis_immune';
-        const cachedOpposite = replayStore.findRounds({ ...cfg, mode: oppositeMode });
-        const oppositeRounds =
-          cachedOpposite ||
-          (await runSimulation({ ...cfg, mode: oppositeMode }, { gateway, useLlm: false })).rounds;
-
-        const aegisRounds = cfg.mode === 'aegis_immune' ? primarySim.rounds : oppositeRounds;
-        const baselineRounds = cfg.mode === 'unprotected' ? primarySim.rounds : oppositeRounds;
-        const charts = await buildComparisonCharts(cfg, {
-          aegisRounds,
-          bareRounds: baselineRounds,
-        });
-
-        const gwStatus = gateway.status();
-        const runMode = primarySim.usedLiveLlm ? 'live_llm' : 'deterministic_fallback';
-        const sourceLabel = primarySim.usedLiveLlm
-          ? `Live 实时大模型推演 (${config.model})`
-          : 'Live 后端图动力学免疫引擎（无密钥零延迟兜底）';
-
-        sendJson(res, 200, {
-          rounds: primarySim.rounds,
-          baselineRounds,
-          consensus: primarySim.consensus,
-          charts,
-          meta: {
-            mode: runMode,
-            sourceLabel,
-            fallbackReason: primarySim.usedLiveLlm ? null : gwStatus.fallbackReason,
-            durationMs: Date.now() - startedAt,
-            config: cfg,
-          },
-        });
+        await simulate(req, res);
         return;
       }
 
       sendJson(res, 404, { error: { code: 'not_found', message: 'API route not found' } });
     } catch (err) {
+      if (res.destroyed || res.writableEnded) return;
+      if (res.headersSent) {
+        res.end('{"type":"error","code":"interrupted"}\n');
+        return;
+      }
       if (err instanceof RequestError) {
         sendJson(res, err.status || 400, { error: { code: err.code, message: err.message } });
       } else {
@@ -366,7 +474,7 @@ if (require.main === module) {
 
   server.listen(config.port, config.host, () => {
     const modeNote = gateway.isConfigured()
-      ? `live LLM configured: ${config.provider}/${config.model}`
+      ? 'live LLM configured'
       : `replay/engine fallback (${replayStore.stats().sessionCount} replay sessions loaded)`;
     console.log(`AegisNet server listening on http://${config.host}:${config.port}/app/ (${modeNote})`);
   });
