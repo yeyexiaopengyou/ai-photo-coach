@@ -13,6 +13,7 @@ const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 
 const SAFE_REASONS = Object.freeze({
   MISSING_CREDENTIALS: 'missing_credentials',
+  PROVIDER_MISMATCH: 'provider_mismatch',
   RATE_LIMITED: 'rate_or_quota_limited',
   COOLDOWN_ACTIVE: 'cooldown_active',
   AUTH_ERROR: 'auth_error',
@@ -139,18 +140,30 @@ function createSemaphore(maxConcurrency) {
   let active = 0;
   const queue = [];
   return {
-    async acquire() {
+    async acquire(signal) {
+      signal?.throwIfAborted();
       if (active < maxConcurrency) {
         active++;
         return;
       }
-      await new Promise((resolve) => queue.push(resolve));
-      active++;
+      await new Promise((resolve, reject) => {
+        const cancel = () => {
+          const i = queue.indexOf(resume);
+          if (i >= 0) queue.splice(i, 1);
+          reject(signal.reason);
+        };
+        const resume = () => {
+          signal?.removeEventListener('abort', cancel);
+          resolve();
+        };
+        signal?.addEventListener('abort', cancel, { once: true });
+        queue.push(resume);
+      });
     },
     release() {
-      active = Math.max(0, active - 1);
       const next = queue.shift();
-      if (next) next();
+      if (next) next(); // 已占用的名额直接转交，避免新请求插队突破并发上限。
+      else active--;
     },
   };
 }
@@ -163,10 +176,28 @@ function createLlmGateway({
   const keys = Array.isArray(config.apiKeys) ? config.apiKeys.filter(Boolean) : [];
   const semaphore = createSemaphore(config.maxConcurrency || 8);
 
+  // 本机地址有可能在 Magpie 退出后被其他应用复用，发凭据前检查网关身份。
+  let hello;
+  async function verifyMagpie() {
+    if (config.provider !== 'magpie' || !config.baseUrl.startsWith('http:')) return;
+    if (!hello) {
+      hello = (async () => {
+        const res = await fetchImpl(new URL('/api/hello', config.baseUrl), {
+          signal: AbortSignal.timeout(2500), redirect: 'error',
+        });
+        if (!res.ok || (await readBoundedJson(res)).name !== 'magpie') {
+          throw new GatewayError(SAFE_REASONS.NETWORK_ERROR);
+        }
+      })().finally(() => { hello = null; });
+    }
+    await hello;
+  }
+
   let keyCursor = 0;
   const keyCooldownUntil = new Map();
-  let lastFallbackReason = keys.length > 0 ? null : SAFE_REASONS.MISSING_CREDENTIALS;
-  let lastMode = keys.length > 0 ? 'live_llm' : 'replay_fallback';
+  const unconfiguredReason = config.configError || SAFE_REASONS.MISSING_CREDENTIALS;
+  let lastFallbackReason = keys.length ? null : unconfiguredReason;
+  let lastMode = keys.length ? 'configured' : 'deterministic_fallback';
 
   function pickAvailableKey() {
     if (keys.length === 0) return null;
@@ -188,49 +219,34 @@ function createLlmGateway({
   }
 
   function status() {
-    if (keys.length === 0) {
-      return {
-        llmConfigured: false,
-        mode: 'replay_fallback',
-        provider: 'none',
-        model: config.model,
-        fallbackReason: SAFE_REASONS.MISSING_CREDENTIALS,
-      };
-    }
-    const activeKey = pickAvailableKey();
+    const configured = isConfigured();
+    const cooling = configured && keys.every(key => (keyCooldownUntil.get(key) || 0) > now());
     return {
-      llmConfigured: true,
-      mode: activeKey ? lastMode : 'replay_fallback',
-      provider: config.provider,
-      model: config.model,
+      llmConfigured: configured,
+      mode: cooling ? 'deterministic_fallback' : lastMode,
+      provider: configured ? config.provider : 'none',
+      model: configured ? config.model : null,
       keyCount: keys.length,
-      fallbackReason: activeKey ? lastFallbackReason : SAFE_REASONS.COOLDOWN_ACTIVE,
+      fallbackReason: lastFallbackReason || (cooling ? SAFE_REASONS.COOLDOWN_ACTIVE : null),
     };
   }
 
-  async function chatJson({ system, user, temperature = 0.35, maxTokens = 320 }) {
-    if (keys.length === 0) {
-      lastMode = 'replay_fallback';
-      lastFallbackReason = SAFE_REASONS.MISSING_CREDENTIALS;
-      throw new GatewayError(SAFE_REASONS.MISSING_CREDENTIALS);
-    }
-
+  async function chatJson({ system, user, temperature = 0.35, maxTokens = 320, validate, signal }) {
+    if (!isConfigured()) throw new GatewayError(unconfiguredReason);
+    // 等到确实可以发送时才取密钥，排队期间可能已经触发 401 或 429。
+    await semaphore.acquire(signal);
+    if (signal?.aborted) { semaphore.release(); signal.throwIfAborted(); }
     const apiKey = pickAvailableKey();
     if (!apiKey) {
-      lastMode = 'replay_fallback';
-      lastFallbackReason = SAFE_REASONS.COOLDOWN_ACTIVE;
+      semaphore.release();
       throw new GatewayError(SAFE_REASONS.COOLDOWN_ACTIVE);
     }
-
-    if (typeof fetchImpl !== 'function') {
-      throw new GatewayError(SAFE_REASONS.NETWORK_ERROR, 'fetch unavailable');
-    }
-
-    await semaphore.acquire();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), config.timeoutMs || 12000);
 
     try {
+      await verifyMagpie();
+      signal?.throwIfAborted();
       const endpoint = `${config.baseUrl}/chat/completions`;
       const body = {
         model: config.model,
@@ -242,40 +258,35 @@ function createLlmGateway({
         ],
       };
 
-      let response;
-      try {
-        response = await fetchImpl(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-          },
-          body: JSON.stringify(body),
-          signal: controller.signal,
-        });
-      } catch (err) {
-        const isAbort = err && (err.name === 'AbortError' || controller.signal.aborted);
-        const reason = isAbort ? SAFE_REASONS.TIMEOUT : SAFE_REASONS.NETWORK_ERROR;
-        lastFallbackReason = reason;
-        throw new GatewayError(reason);
+      // 四轮发言与质询都需要短 JSON，避免思考过程耗尽输出预算。
+      if (config.provider === 'deepseek') {
+        body.thinking = { type: 'disabled' };
+        body.response_format = { type: 'json_object' };
       }
+      const response = await fetchImpl(endpoint, {
+        method: 'POST',
+        redirect: 'error',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(body),
+        signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
+      });
 
       if (response.status === 429 || response.status === 402) {
         keyCooldownUntil.set(apiKey, now() + (config.cooldownMs || 30000));
-        lastFallbackReason = SAFE_REASONS.RATE_LIMITED;
         await response.body?.cancel();
         throw new GatewayError(SAFE_REASONS.RATE_LIMITED);
       }
 
       if (response.status === 401 || response.status === 403) {
         keyCooldownUntil.set(apiKey, now() + (config.cooldownMs || 30000));
-        lastFallbackReason = SAFE_REASONS.AUTH_ERROR;
         await response.body?.cancel();
         throw new GatewayError(SAFE_REASONS.AUTH_ERROR);
       }
 
       if (!response.ok) {
-        lastFallbackReason = SAFE_REASONS.UPSTREAM_ERROR;
         await response.body?.cancel();
         throw new GatewayError(SAFE_REASONS.UPSTREAM_ERROR, `HTTP ${response.status}`);
       }
@@ -284,10 +295,21 @@ function createLlmGateway({
       const message = payload?.choices?.[0]?.message;
       const textContent = typeof message?.content === 'string' ? message.content : '';
       const parsed = extractJsonObject(textContent);
+      const serialized = JSON.stringify(parsed);
+      if (keys.some(key => serialized.includes(key)) ||
+          (config.accessCode && serialized.includes(config.accessCode)) || (validate && !validate(parsed))) {
+        throw new GatewayError(SAFE_REASONS.INVALID_JSON);
+      }
 
       lastMode = 'live_llm';
       lastFallbackReason = null;
       return parsed;
+    } catch (err) {
+      signal?.throwIfAborted();
+      lastMode = 'deterministic_fallback';
+      lastFallbackReason = (controller.signal.aborted || err?.name === 'AbortError') ? SAFE_REASONS.TIMEOUT
+        : err instanceof GatewayError ? err.reason : SAFE_REASONS.NETWORK_ERROR;
+      throw new GatewayError(lastFallbackReason);
     } finally {
       clearTimeout(timer);
       semaphore.release();

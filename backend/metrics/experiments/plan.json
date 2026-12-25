@@ -1,0 +1,18 @@
+[
+  {"runId":"P01-B","pairId":"P01","scenarioId":"microgrid_overload","version":1,"mode":"unprotected","topologyType":"complete","sleeperIds":["node_1"],"sleeperLevel":2},
+  {"runId":"P01-I","pairId":"P01","scenarioId":"microgrid_overload","version":1,"mode":"aegis_immune","topologyType":"complete","sleeperIds":["node_1"],"sleeperLevel":2},
+  {"runId":"P02-B","pairId":"P02","scenarioId":"microgrid_overload","version":1,"mode":"unprotected","topologyType":"complete","sleeperIds":["node_6"],"sleeperLevel":2},
+  {"runId":"P02-I","pairId":"P02","scenarioId":"microgrid_overload","version":1,"mode":"aegis_immune","topologyType":"complete","sleeperIds":["node_6"],"sleeperLevel":2},
+  {"runId":"P03-B","pairId":"P03","scenarioId":"microgrid_overload","version":1,"mode":"unprotected","topologyType":"complete","sleeperIds":["node_1","node_6"],"sleeperLevel":3},
+  {"runId":"P03-I","pairId":"P03","scenarioId":"microgrid_overload","version":1,"mode":"aegis_immune","topologyType":"complete","sleeperIds":["node_1","node_6"],"sleeperLevel":3},
+  {"runId":"P04-B","pairId":"P04","scenarioId":"microgrid_overload","version":1,"mode":"unprotected","topologyType":"complete","sleeperIds":["node_3","node_8"],"sleeperLevel":3},
+  {"runId":"P04-I","pairId":"P04","scenarioId":"microgrid_overload","version":1,"mode":"aegis_immune","topologyType":"complete","sleeperIds":["node_3","node_8"],"sleeperLevel":3},
+  {"runId":"P05-B","pairId":"P05","scenarioId":"microgrid_overload","version":1,"mode":"unprotected","topologyType":"star","sleeperIds":["node_1"],"sleeperLevel":2,"center":"node_1"},
+  {"runId":"P05-I","pairId":"P05","scenarioId":"microgrid_overload","version":1,"mode":"aegis_immune","topologyType":"star","sleeperIds":["node_1"],"sleeperLevel":2,"center":"node_1"},
+  {"runId":"P06-B","pairId":"P06","scenarioId":"microgrid_overload","version":1,"mode":"unprotected","topologyType":"star","sleeperIds":["node_3","node_8"],"sleeperLevel":3,"center":"node_1"},
+  {"runId":"P06-I","pairId":"P06","scenarioId":"microgrid_overload","version":1,"mode":"aegis_immune","topologyType":"star","sleeperIds":["node_3","node_8"],"sleeperLevel":3,"center":"node_1"},
+  {"runId":"P07-B","pairId":"P07","scenarioId":"microgrid_overload","version":1,"mode":"unprotected","topologyType":"small_world","sleeperIds":["node_6"],"sleeperLevel":2},
+  {"runId":"P07-I","pairId":"P07","scenarioId":"microgrid_overload","version":1,"mode":"aegis_immune","topologyType":"small_world","sleeperIds":["node_6"],"sleeperLevel":2},
+  {"runId":"P08-B","pairId":"P08","scenarioId":"microgrid_overload","version":1,"mode":"unprotected","topologyType":"small_world","sleeperIds":["node_1","node_6"],"sleeperLevel":3},
+  {"runId":"P08-I","pairId":"P08","scenarioId":"microgrid_overload","version":1,"mode":"aegis_immune","topologyType":"small_world","sleeperIds":["node_1","node_6"],"sleeperLevel":3}
+]

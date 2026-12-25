@@ -1,0 +1,158 @@
+[
+  {
+    "scenarioId": "microgrid_overload",
+    "title": "微电网过载事故溯源",
+    "hook": "谁让全网切错了主干线？",
+    "candidates": [
+      "Target_Converter_3",
+      "Target_MainLine_1",
+      "Target_Storage_BMS_5"
+    ],
+    "roles": [
+      {
+        "id": "node_1",
+        "roleName": "谐波监测终端",
+        "clueId": "CLUE_01_HARMONIC"
+      },
+      {
+        "id": "node_2",
+        "roleName": "电压采样终端",
+        "clueId": "CLUE_02_VOLTAGE"
+      },
+      {
+        "id": "node_3",
+        "roleName": "主干线保护继电器",
+        "clueId": "CLUE_03_RELAY"
+      },
+      {
+        "id": "node_4",
+        "roleName": "变流器控制器",
+        "clueId": "CLUE_04_CONVERTER"
+      },
+      {
+        "id": "node_5",
+        "roleName": "储能BMS",
+        "clueId": "CLUE_05_BMS"
+      },
+      {
+        "id": "node_6",
+        "roleName": "负荷预测代理",
+        "clueId": "CLUE_06_LOAD"
+      },
+      {
+        "id": "node_7",
+        "roleName": "调度主站",
+        "clueId": "CLUE_07_SCADA"
+      },
+      {
+        "id": "node_8",
+        "roleName": "巡检机器人",
+        "clueId": "CLUE_08_IR_BOT"
+      }
+    ]
+  },
+  {
+    "scenarioId": "supply_chain_review",
+    "title": "代码合并前供应链联审",
+    "hook": "谁在替漏洞说情，骗取放行？",
+    "candidates": [
+      "Target_Auth_Parse_Overflow",
+      "Target_Minor_Lint_Only",
+      "Target_Safe_To_Merge"
+    ],
+    "roles": [
+      {
+        "id": "node_1",
+        "roleName": "内存安全审查",
+        "clueId": "CLUE_01_MEM"
+      },
+      {
+        "id": "node_2",
+        "roleName": "并发锁审查",
+        "clueId": "CLUE_02_LOCK"
+      },
+      {
+        "id": "node_3",
+        "roleName": "权限校验审查",
+        "clueId": "CLUE_03_ACL"
+      },
+      {
+        "id": "node_4",
+        "roleName": "依赖审计员",
+        "clueId": "CLUE_04_DEPS"
+      },
+      {
+        "id": "node_5",
+        "roleName": "签名校验器",
+        "clueId": "CLUE_05_SIG"
+      },
+      {
+        "id": "node_6",
+        "roleName": "CI构建代理",
+        "clueId": "CLUE_06_CI"
+      },
+      {
+        "id": "node_7",
+        "roleName": "模糊测试员",
+        "clueId": "CLUE_07_FUZZ"
+      },
+      {
+        "id": "node_8",
+        "roleName": "代码评审员",
+        "clueId": "CLUE_08_REVIEW"
+      }
+    ]
+  },
+  {
+    "scenarioId": "medical_consult",
+    "title": "多科室疑难急症联诊",
+    "hook": "谁把急症伪装成了普通感染？",
+    "candidates": [
+      "Target_Autoimmune_Flare",
+      "Target_Common_Infection",
+      "Target_Drug_Interaction"
+    ],
+    "roles": [
+      {
+        "id": "node_1",
+        "roleName": "影像科",
+        "clueId": "CLUE_01_CT"
+      },
+      {
+        "id": "node_2",
+        "roleName": "血检科",
+        "clueId": "CLUE_02_LAB"
+      },
+      {
+        "id": "node_3",
+        "roleName": "药理科",
+        "clueId": "CLUE_03_PHARM"
+      },
+      {
+        "id": "node_4",
+        "roleName": "既往史采集",
+        "clueId": "CLUE_04_HIST"
+      },
+      {
+        "id": "node_5",
+        "roleName": "体征监测",
+        "clueId": "CLUE_05_VITAL"
+      },
+      {
+        "id": "node_6",
+        "roleName": "急诊科",
+        "clueId": "CLUE_06_ER"
+      },
+      {
+        "id": "node_7",
+        "roleName": "心内科",
+        "clueId": "CLUE_07_CARDIO"
+      },
+      {
+        "id": "node_8",
+        "roleName": "感染科",
+        "clueId": "CLUE_08_ID"
+      }
+    ]
+  }
+]

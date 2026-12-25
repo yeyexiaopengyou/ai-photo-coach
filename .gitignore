@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 backend/.env
+.aegisnet/
+api-key.txt
+live.env
 node_modules/
 *.log
 coverage/

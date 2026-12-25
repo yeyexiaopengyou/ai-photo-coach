@@ -213,8 +213,9 @@ node backend/server.js
 # 打开 http://127.0.0.1:3000/app/（/ 自动跳转到 /app/）
 ```
 
-- 默认监听 `127.0.0.1:3000`；可用 `HOST`/`PORT` 覆盖，云端设 `AEGIS_PUBLIC=1` 或 `HOST=0.0.0.0`。
-- 真实大模型（可选）：复制 `backend/gateway/env.example` 为 `backend/.env` 填写密钥。**真实密钥只存在本机/云环境变量，绝不提交 Git**；`.env` 已被 `.gitignore` 忽略，仓库只有占位示例 `env.example`。
+- 使用 Node.js 22+。默认监听 `127.0.0.1:3000`，重启服务后读取配置。
+- 本机可将个人密钥放在仓库外的 `~/.aegisnet/api-key.txt`，服务地址和模型名放在同目录的 `live.env`。公网版只从运行时环境变量加载，付费 Live 需要独立的项目访问码。
+- 参阅 [本机 Magpie 配置与公网部署](docs/live-deployment.md)，了解 HTTPS、云平台 Secrets、并发和限额设置。
 - 无密钥时后端自动降级确定性图引擎，`/api/health` 返回 `llmConfigured:false`，演示不中断。
 
 ### 两种模式
@@ -222,9 +223,15 @@ node backend/server.js
 | 模式 | 数据来源 | 场景 |
 |---|---|---|
 | Replay | `data/sample-replays.json`，无匹配回退本地推演 | 冷场秒开/离线兜底，`file://` 可播 |
-| Live | 同源 `POST /api/simulate` 返回4轮快照+对比图表 | 现场自定义内鬼，失败回退本地 |
+| Live | 同源 `POST /api/simulate` 逐轮返回快照，终局更新图表 | 兼容整局 JSON，模型异常时降级 |
 
-页面底部「数据源」标签如实显示来源；图表优先后端 `charts`。
+切换 Live 后，页面先检查 `/api/health`。`llmConfigured=true` 仅表示已加载配置。开局后以 `POST /api/simulate` 返回的 `meta.mode` 和战报中的数据源为准。图表优先使用后端 `charts`。
+
+| `meta.mode` | 含义 |
+|---|---|
+| `live_llm` | 本局模型请求均成功，`provider` 和 `model` 显示所用配置 |
+| `mixed` | 部分请求降级，`llmCalls` 给出成功与失败次数 |
+| `deterministic_fallback` | 本局使用图引擎，`fallbackReason` 标明未配置、认证失败、限流或超时等原因 |
 
 ### 固定演示脚本（2-3分钟）
 
@@ -233,6 +240,9 @@ node backend/server.js
 ### 验收命令
 
 ```bash
-node --check web/app.js web/charts.js web/report-card.js
-node --test backend/graph-immune/graph-immune.test.js backend/gateway/gateway.test.js
+node --check web/app.js
+node --check web/live-client.js
+node --check web/charts.js
+node --check web/report-card.js
+node --test backend/graph-immune/graph-immune.test.js backend/gateway/gateway.test.js backend/gateway/public-live.test.js
 ```
