@@ -1,0 +1,70 @@
+/* 【五号位专属领地：frontend/styles.css】
+ * 职责：全站统一配色、字体与组件视觉规范、左右分屏对比舞台、声波字幕栏与三图终局揭晓排版。
+ */
+
+:root {
+  --bg-primary: #0b1020;
+  --bg-panel: #131b31;
+  --text-primary: #eef2ff;
+  --text-muted: #94a3b8;
+  --accent-blue: #3b82f6;
+  --accent-purple: #8b5cf6;
+  --accent-green: #10b981;
+  --border-subtle: rgba(148, 163, 184, 0.2);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar,
+.control-bar,
+.status-footer {
+  padding: 0.75rem 1.25rem;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.split-stage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  flex: 1;
+}
+
+.canvas-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+}
+
+.canvas-panel canvas {
+  width: 100%;
+  height: auto;
+  background: #060913;
+  border-radius: 0.5rem;
+  display: block;
+}
+
+.status-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: none;
+}

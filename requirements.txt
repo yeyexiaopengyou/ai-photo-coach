@@ -1,0 +1,22 @@
+# Web & WebSocket Gateway (三号位: communication/)
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+websockets>=12.0
+python-multipart>=0.0.9
+python-dotenv>=1.0.1
+pydantic>=2.6.0
+httpx>=0.27.0
+
+# Image Processing & Encoding (三号位: sender/)
+Pillow>=10.2.0
+opencv-python-headless>=4.9.0.80
+numpy>=1.26.0
+
+# Multimodal Perception & Speech (四号位: perception/ | 二号位: speech/)
+openai>=1.14.0
+edge-tts>=6.1.10
+
+# Benchmark & Data Analysis (二号位: benchmark/)
+pandas>=2.2.0
+matplotlib>=3.8.0
+pytest>=8.1.0

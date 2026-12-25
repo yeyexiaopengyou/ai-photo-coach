@@ -1,0 +1,54 @@
+{
+  "schema_version": "0.1.0",
+  "description": "离线演示与前端零阻塞开发示例数据包（由三号位在 12.26 锁契约日填充真实 Base64 图像切片）",
+  "replays": [
+    {
+      "replay_id": "demo_electronics_lab_01",
+      "title": "远程电子实验室巡检：右上角第三个仪表电压读数",
+      "question_text": "右上角第三个仪表的电压是多少？",
+      "session_init": {
+        "type": "SessionInit",
+        "session_id": "sess_demo_001",
+        "scene_type": "electronics_lab",
+        "control_mode": "autonomous",
+        "budget_bytes": 10240,
+        "used_bytes": 1228,
+        "remaining_bytes": 9012,
+        "aspect_ratio": 1.7778,
+        "thumbnail": {
+          "format": "webp",
+          "data_base64": "",
+          "encoded_bytes": 1216,
+          "meta_bytes": 12
+        },
+        "traditional_baseline_10kb": {
+          "format": "jpeg",
+          "data_base64": "",
+          "encoded_bytes": 10190
+        }
+      },
+      "steps": [],
+      "final_reveal": {
+        "type": "FinalReveal",
+        "session_id": "sess_demo_001",
+        "status": "answered",
+        "answer_text": "右上角第三个仪表显示的电压为 12.36V，当前处于直流测量模式。",
+        "evidence_bbox_norm": [0.72, 0.12, 0.88, 0.24],
+        "confidence": 0.95,
+        "abstained": false,
+        "speech_output": {
+          "spoken_script": "右上角第三个仪表显示的电压为十二点三六伏，当前处于直流测量模式。本次探索共消耗六点五千字节。",
+          "audio_base64": null,
+          "ttfa_ms": 420
+        },
+        "summary_metrics": {
+          "total_used_bytes": 6656,
+          "remaining_bytes": 3584,
+          "request_count": 3,
+          "total_latency_ms": 4120
+        },
+        "ground_truth_image_base64": ""
+      }
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LastPixel —— 如果整个世界只能传输 10KB</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- 【一号位专属领地：frontend/index.html】 -->
+  <header class="topbar">
+    <div class="brand">
+      <h1>LastPixel</h1>
+      <span class="tagline">What Deserves to Be Seen? · 10KB = 10,240B</span>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="tab-btn active" data-target="page-demo">Live Demo 实时演示</button>
+      <button class="tab-btn" data-target="page-explorer">Explorer 自由探索</button>
+      <button class="tab-btn" data-target="page-benchmark">Benchmark 实验评测</button>
+    </nav>
+  </header>
+
+  <!-- 顶部全局控制栏 -->
+  <section class="control-bar">
+    <div class="control-group">
+      <label for="scene-select">实验场景</label>
+      <select id="scene-select">
+        <option value="electronics_lab">远程电子实验室</option>
+        <option value="equipment_nameplate">工业设备铭牌</option>
+        <option value="control_panel">工业控制面板</option>
+      </select>
+      <button id="btn-upload" type="button">上传图片</button>
+      <button id="btn-camera" type="button">摄像头取景</button>
+      <input id="file-input" type="file" accept="image/*" hidden />
+    </div>
+
+    <div class="control-group">
+      <label for="mode-select">控制模式</label>
+      <select id="mode-select">
+        <option value="autonomous">Autonomous · AI 自主模式</option>
+        <option value="copilot">Copilot · 人机协同模式</option>
+        <option value="manual">Manual · 人类手动模式</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label for="budget-slider">通信预算：<span id="budget-label">10 KB (10,240 B)</span></label>
+      <input id="budget-slider" type="range" min="1" max="50" value="10" />
+    </div>
+
+    <div class="control-group voice-group">
+      <button id="btn-mic" type="button" class="mic-btn">按住语音提问</button>
+      <input id="query-input" type="text" placeholder="语音实时转写字幕 / 或直接输入问题..." />
+      <select id="tts-mode-select" title="语音播报档位">
+        <option value="full">全程实时语音</option>
+        <option value="final_only">仅播报最终结论</option>
+        <option value="mute">静默模式</option>
+      </select>
+      <button id="btn-start" type="button" class="primary-btn">开始探索</button>
+      <button id="btn-reset" type="button">重置</button>
+    </div>
+  </section>
+
+  <!-- 页面一：Live Demo 左右分屏对照 -->
+  <main id="page-demo" class="page-view active">
+    <div class="split-stage">
+      <section class="canvas-panel">
+        <div class="panel-header">
+          <h2>Traditional Compression（传统整图压缩）</h2>
+          <span class="badge">一次性耗尽预算</span>
+        </div>
+        <canvas id="canvas-traditional" width="640" height="360"></canvas>
+      </section>
+
+      <section class="canvas-panel">
+        <div class="panel-header">
+          <h2>LastPixel（语音驱动 · 主动局部探索）</h2>
+          <span id="round-badge" class="badge">等待提问</span>
+        </div>
+        <canvas id="canvas-lastpixel" width="640" height="360"></canvas>
+      </section>
+    </div>
+
+    <!-- 终局三图揭晓容器（由五号位样式排版） -->
+    <section id="final-reveal-section" class="reveal-panel" hidden>
+      <h3>终局揭晓：如果整个世界只能传输 10KB，AI 选择让我们看见了什么？</h3>
+      <div class="reveal-grid" id="reveal-grid"></div>
+    </section>
+  </main>
+
+  <!-- 页面二：Explorer 自由探索与回放归档 -->
+  <main id="page-explorer" class="page-view" hidden>
+    <section class="explorer-container">
+      <h2>自由探索与多轮语音协同回放</h2>
+      <div id="replay-cards-container" class="replay-list"></div>
+    </section>
+  </main>
+
+  <!-- 页面三：Benchmark 实验评测图表 -->
+  <main id="page-benchmark" class="page-view" hidden>
+    <section class="benchmark-container">
+      <h2>四组视觉对照实验（RQ1–RQ5）与语音协同评测（RQ6）</h2>
+      <div id="benchmark-charts-root" class="charts-grid"></div>
+    </section>
+  </main>
+
+  <!-- 页面底部：实时通信预算账本与声波字幕栏 -->
+  <footer class="status-footer">
+    <div class="budget-meter">
+      <span>已用视觉流量：<strong id="used-bytes">0</strong> B</span>
+      <span>剩余预算：<strong id="remaining-bytes">10,240</strong> B</span>
+      <div class="progress-track">
+        <div id="budget-progress-bar" class="progress-fill" style="width: 100%;"></div>
+      </div>
+    </div>
+
+    <div class="voice-status-bar">
+      <canvas id="voice-wave-canvas" width="160" height="32"></canvas>
+      <span id="voice-state-text" class="state-pill">就绪</span>
+      <span id="live-subtitle" class="subtitle-text">支持语音提问、空间点击协同与随时打断（Barge-in）</span>
+      <button id="btn-replay-tts" type="button" disabled>重播语音</button>
+    </div>
+  </footer>
+
+  <!-- 五号位视觉组件与一号位主控脚本 -->
+  <script src="./pixel-canvas.js"></script>
+  <script src="./charts.js"></script>
+  <script src="./voice-controller.js"></script>
+  <script src="./replay-card.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
