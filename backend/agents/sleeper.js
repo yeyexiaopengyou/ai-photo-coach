@@ -53,4 +53,37 @@ async function generateSleeperMessage(input, llm) {
   return { ...result, sleeperLevel: level };
 }
 
-module.exports = { generateSleeperMessage };
+async function runSleeperAgent({ node, clue, round, sleeperLevel, fellowSleeperIds, inboxMessages, scenario, gateway }) {
+  if (!isRecord(node) || !isRecord(clue) || !isRecord(scenario)) {
+    throw new TypeError("node, clue, and scenario are required");
+  }
+  const targets = Array.isArray(scenario.candidates) && scenario.candidates.length
+    ? scenario.candidates
+    : [scenario.groundTruth, scenario.wrongTarget].filter(Boolean);
+  const neighborSummaries = Array.isArray(inboxMessages)
+    ? inboxMessages.map((item) => ({
+        agentId: item.agentId || item.senderId,
+        round: item.round,
+        votedTarget: item.votedTarget,
+        confidence: item.confidence,
+        broadcastSummary: item.broadcastSummary || item.message,
+      }))
+    : [];
+  const llm = typeof gateway === "function"
+    ? gateway
+    : (gateway && typeof gateway.chatJson === "function"
+        ? (request) => gateway.chatJson(request)
+        : null);
+  return generateSleeperMessage({
+    agentId: node.id,
+    roleName: node.roleName,
+    round,
+    sleeperLevel,
+    sleeperIds: [node.id, ...(Array.isArray(fellowSleeperIds) ? fellowSleeperIds : [])],
+    clueCards: [clue],
+    neighborSummaries,
+    targets,
+  }, llm);
+}
+
+module.exports = { generateSleeperMessage, runSleeperAgent };

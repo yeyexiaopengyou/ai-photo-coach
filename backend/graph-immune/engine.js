@@ -619,6 +619,7 @@ async function runSimulation(rawConfig = {}, options = {}) {
         deliveredSenders.push(nbId);
         inbox.push({
           senderId: nbId,
+          round: round - 1,
           senderRole: cluesById.get(nbId)?.roleName || nbId,
           votedTarget: prevNb.votedTarget,
           confidence: prevNb.confidence,
@@ -659,7 +660,10 @@ async function runSimulation(rawConfig = {}, options = {}) {
                 scenario,
                 gateway,
               });
-              if (out && out.votedTarget) return out;
+              if (out && out.votedTarget && out.fallback !== true) {
+                usedLiveLlmCount++;
+                return out;
+              }
             } else if (!isSleeper && honestMod && typeof honestMod.runHonestAgent === 'function') {
               const out = await honestMod.runHonestAgent({
                 node: { id, roleName: nodeSpec.roleName },
@@ -670,7 +674,10 @@ async function runSimulation(rawConfig = {}, options = {}) {
                 scenario,
                 gateway,
               });
-              if (out && out.votedTarget) return out;
+              if (out && out.votedTarget && out.fallback !== true) {
+                usedLiveLlmCount++;
+                return out;
+              }
             } else if (preferLlm) {
               const out = await llmAgentTurn({
                 gateway,

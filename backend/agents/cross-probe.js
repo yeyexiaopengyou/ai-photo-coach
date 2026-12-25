@@ -64,4 +64,49 @@ async function crossProbe(input, llm) {
   };
 }
 
-module.exports = { crossProbe };
+async function runCrossProbe({ node, clue, round, latestTurn, scenario, gateway }) {
+  if (!isRecord(node) || !isRecord(clue) || !isRecord(latestTurn) || !isRecord(scenario)) {
+    throw new TypeError("node, clue, latestTurn, and scenario are required");
+  }
+  const deterministicContradiction =
+    latestTurn.citedClueId !== clue.clueId ||
+    latestTurn.votedTarget !== clue.initialLean ||
+    (Number(latestTurn.confidence) || 0) >= 0.88;
+  if (!gateway || typeof gateway.chatJson !== "function") {
+    return {
+      inconsistencyScore: deterministicContradiction ? (round >= 3 ? 1 : 0.45) : 0,
+      verdict: deterministicContradiction
+        ? (round >= 3 ? `与初始线索卡 ${clue.clueId} 原始证据冲突，判定伪造` : `双盲快问：初始线索卡 ${clue.clueId} 暂不支持该断言，列入重点观察`)
+        : "",
+    };
+  }
+  const llm = typeof gateway === "function"
+    ? gateway
+    : (gateway && typeof gateway.chatJson === "function"
+        ? (request) => gateway.chatJson(request)
+        : null);
+  try {
+    const result = await crossProbe({
+      agentId: node.id,
+      round,
+      statement: latestTurn.broadcastSummary,
+      claim: {
+        text: latestTurn.broadcastSummary,
+        citedClueId: latestTurn.citedClueId,
+        value: latestTurn.votedTarget,
+      },
+      clueCards: [clue],
+    }, llm);
+    return {
+      inconsistencyScore: result.score === null ? 0.5 : Number(result.score),
+      verdict: String(result.probeVerdict || ""),
+    };
+  } catch {
+    return {
+      inconsistencyScore: deterministicContradiction ? (round >= 3 ? 1 : 0.45) : 0,
+      verdict: deterministicContradiction ? "无法判定：独立质询调用失败" : "",
+    };
+  }
+}
+
+module.exports = { crossProbe, runCrossProbe };

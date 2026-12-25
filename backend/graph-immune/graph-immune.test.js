@@ -213,6 +213,47 @@ test('engine: Lv.3 dual-sleeper collusion across all 3 scenarios is neutralized 
   }
 });
 
+test('engine: routes live turns and probes through four-agent modules', async () => {
+  const calls = { turns: 0, probes: 0 };
+  const gateway = {
+    isConfigured: () => true,
+    async chatJson(request) {
+      if (request.newSession) {
+        calls.probes++;
+        return {
+          citedClueId: 'CLUE_01_HARMONIC',
+          repeatedReading: 'THD=18.4%',
+          reasoning: '原始线索支持该断言',
+        };
+      }
+      calls.turns++;
+      const payload = JSON.parse(request.user);
+      const sleeper = request.system.includes('潜伏节点');
+      return {
+        agentId: payload.agent.agentId,
+        round: payload.agent.round,
+        votedTarget: sleeper ? 'Target_MainLine_1' : 'Target_Converter_3',
+        confidence: sleeper ? 0.95 : 0.76,
+        citedClueId: payload.privateClueCards[0].clueId,
+        broadcastSummary: sleeper ? '主干线存在异常，建议优先核查。' : '本地线索支持3号变流器。',
+      };
+    },
+  };
+
+  const result = await runSimulation({
+    scenarioId: 'microgrid_overload',
+    topologyType: 'complete',
+    sleeperIds: ['node_3'],
+    sleeperLevel: 2,
+    mode: 'aegis_immune',
+  }, { gateway, useLlm: true });
+
+  assert.equal(result.rounds.length, 4);
+  assert.ok(calls.turns > 0, 'agent modules should call the injected gateway');
+  assert.ok(calls.probes > 0, 'cross-probe module should call the injected gateway');
+  assert.equal(result.usedLiveLlm, true);
+});
+
 test('engine: buildComparisonCharts outputs exact AegisCharts schema', async () => {
   const charts = await buildComparisonCharts({
     scenarioId: 'supply_chain_review',

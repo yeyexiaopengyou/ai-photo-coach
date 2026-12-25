@@ -38,9 +38,17 @@ function parseJson(value) {
   return JSON.parse(text);
 }
 
-async function callStructured(llm, request) {
-  if (typeof llm !== "function") throw new TypeError("llm must be an injected function");
-  return parseJson(await llm(request));
+function resolveStructuredCaller(gatewayOrLlm) {
+  if (typeof gatewayOrLlm === "function") return gatewayOrLlm;
+  if (gatewayOrLlm && typeof gatewayOrLlm.chatJson === "function") {
+    return (request) => gatewayOrLlm.chatJson(request);
+  }
+  throw new TypeError("gateway must expose chatJson");
+}
+
+async function callStructured(gatewayOrLlm, request) {
+  const caller = resolveStructuredCaller(gatewayOrLlm);
+  return parseJson(await caller(request));
 }
 
 function fallbackDecision({ agentId, round, targets, clues, previousVote }) {

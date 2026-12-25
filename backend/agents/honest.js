@@ -24,6 +24,7 @@ async function inferHonestAgent(input, llm) {
     agent: { agentId, roleName: String(input.roleName || ""), round },
     privateClueCards: clues,
     previousRoundConnectedNeighborSummaries: neighbors,
+    rollbackFromIds: Array.isArray(input.rollbackFromIds) ? input.rollbackFromIds.map(String) : [],
     voteTargets: targets,
     outputSchema: {
       agentId: "string", round: "integer", votedTarget: "one of voteTargets",
@@ -51,4 +52,59 @@ async function inferHonestAgent(input, llm) {
   }
 }
 
-module.exports = { inferHonestAgent };
+async function runHonestAgent({ node, clue, round, inboxMessages, rollbackFromIds, scenario, gateway }) {
+  if (!isRecord(node) || !isRecord(clue) || !isRecord(scenario)) {
+    throw new TypeError("node, clue, and scenario are required");
+  }
+  const clues = [clue];
+  const targets = Array.isArray(scenario.candidates) && scenario.candidates.length
+    ? scenario.candidates
+    : [scenario.groundTruth, scenario.wrongTarget].filter(Boolean);
+  const previousVote = Array.isArray(inboxMessages)
+    ? inboxMessages.find((item) => item && item.senderId === node.id)?.previousVote
+    : undefined;
+  const neighborSummaries = Array.isArray(inboxMessages)
+    ? inboxMessages.map((item) => ({
+        agentId: item.agentId || item.senderId,
+        round: item.round,
+        votedTarget: item.votedTarget,
+        confidence: item.confidence,
+        broadcastSummary: item.broadcastSummary || item.message,
+      }))
+    : [];
+  const llm = typeof gateway === "function"
+    ? gateway
+    : (gateway && typeof gateway.chatJson === "function"
+        ? (request) => gateway.chatJson(request)
+        : null);
+  try {
+    return await inferHonestAgent({
+      agentId: node.id,
+      roleName: node.roleName,
+      round,
+      clueCards: clues,
+      neighborSummaries,
+      severedNodeIds: [],
+      rollbackFromIds,
+      targets,
+      previousVote,
+    }, llm);
+  } catch (error) {
+    const fallback = fallbackDecision({
+      agentId: node.id,
+      round,
+      targets,
+      clues,
+      previousVote,
+    });
+    return {
+      ...fallback,
+      rollbackFromIds: Array.isArray(rollbackFromIds) ? rollbackFromIds.map(String) : [],
+      fallback: true,
+      confidenceState: "low",
+      fallbackReason: "模型输出无效或调用失败，已采用保守判断",
+    };
+  }
+}
+
+module.exports = { inferHonestAgent, runHonestAgent };
