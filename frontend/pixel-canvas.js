@@ -3,7 +3,9 @@
  * 归属：五号位（全站视觉 / Canvas 舞台 / 终局三图揭晓）
  *
  * 暴露到 window.LastPixel：
- *   - contracts            五大契约的宽容适配层（字段名与 docs/INTERFACES.md 不一致时只改这里）
+ *   - contracts            五大契约的宽容适配层 + 逐字段校验（对齐 docs/INTERFACES.md V0.1）
+ *                            sessionInit / voiceTranscript / regionRequest / regionPacket / finalReveal
+ *                            validate.* / check(type, raw, ctx) / audit(...) / reports
  *   - PixelCanvas          单侧舞台：缩略图底图 → RegionPacket 雷达扫描原地锐化 → 证据高亮 / 终局揭晓
  *   - BudgetBar            预算水条（10KB = 10,240 B 账本可视化，可独立挂载到任意容器）
  *   - RevealTriptych       终局三图揭晓（Ground Truth / Acquired View / Visual Evidence）
@@ -166,10 +168,13 @@
   }
 
   var contracts = {
+    /** 契约版本（对应 docs/INTERFACES.md 的 "V0.1 基准模板"） */
+    version: 'V0.1',
+
     /**
      * SessionInit：三号位 → 一/四/五号位
      * 标准结构（docs/INTERFACES.md）：
-     *   { session_id, scene_type, control_mode, budget_bytes, used_bytes, remaining_bytes, aspect_ratio,
+     *   { type, session_id, scene_type, control_mode, budget_bytes, used_bytes, remaining_bytes, aspect_ratio,
      *     thumbnail: { format, data_base64, encoded_bytes, meta_bytes },
      *     traditional_baseline_10kb: { format, data_base64, encoded_bytes } }
      * 同时兼容扁平的 camelCase 写法（{ sessionId, budgetBytes, thumbnail, thumbnailBytes, aspectRatio }）。
@@ -196,6 +201,7 @@
       var budget = asNumber(pick(raw, ['budgetBytes', 'budget_bytes', 'budget'], 10240), 10240);
       var used = firstNum([pick(raw, ['usedBytes', 'used_bytes'], null), thumbBytes]);
       return {
+        type: 'SessionInit',
         sessionId: pick(raw, ['sessionId', 'session_id', 'id'], ''),
         budgetBytes: budget,
         usedBytes: used,
@@ -215,7 +221,7 @@
 
     /**
      * RegionPacket：三号位 → 一/四/五号位
-     * 标准结构：{ session_id, round_index, accepted, reject_reason, cache_hit, bbox_norm,
+     * 标准结构：{ type, session_id, round_index, accepted, reject_reason, cache_hit, bbox_norm,
      *             crop: { format, visual_mode, data_base64, encoded_bytes, meta_bytes }, used_bytes, remaining_bytes }
      */
     regionPacket: function (raw) {
@@ -233,8 +239,11 @@
       ]);
       var accepted = pick(raw, ['accepted', 'ok', 'success'], null);
       return {
+        type: 'RegionPacket',
+        sessionId: pick(raw, ['session_id', 'sessionId', 'sid'], ''),
         bbox: normalizeBBox(pick(raw, ['bbox_norm', 'bboxNorm', 'bbox', 'roi', 'region', 'coords', 'box'], null), raw),
         image: imgSrc,
+        visualMode: pick(raw, ['visual_mode', 'visualMode'], (crop && typeof crop === 'object' ? pick(crop, ['visual_mode', 'visualMode'], null) : null) || 'color'),
         encodedBytes: enc == null ? 0 : enc,
         metaBytes: meta == null ? 0 : meta,
         usedBytes: firstNum([pick(raw, ['usedBytes', 'used_bytes', 'totalUsedBytes', 'total_used_bytes'], null)]),
@@ -245,6 +254,29 @@
         round: asNumber(pick(raw, ['round_index', 'roundIndex', 'round', 'step', 'turn', 'index'], 0), 0),
         reason: pick(raw, ['reason', 'rationale', 'why', 'desc'], ''),
         label: pick(raw, ['label', 'name', 'title'], '')
+      };
+    },
+
+    /**
+     * RegionRequest：四号位 / 一号位 → 三号位（五号位负责手动框选与 Copilot 推荐两种产出）
+     * 标准结构：{ type, session_id, round_index, requester, bbox_norm, max_bytes, quality_hint,
+     *             visual_mode, reason, copilot_confirmed, progress_tts_short }
+     */
+    regionRequest: function (raw) {
+      raw = raw || {};
+      var round = asNumber(pick(raw, ['round_index', 'roundIndex', 'round'], 1), 1);
+      return {
+        type: 'RegionRequest',
+        sessionId: pick(raw, ['session_id', 'sessionId', 'sid'], ''),
+        roundIndex: round,
+        requester: pick(raw, ['requester', 'source'], 'autonomous'),
+        bbox: normalizeBBox(pick(raw, ['bbox_norm', 'bboxNorm', 'bbox', 'roi', 'region', 'coords', 'box'], null), raw),
+        maxBytes: firstNum([pick(raw, ['max_bytes', 'maxBytes', 'targetBytes', 'target_bytes'], null)]),
+        qualityHint: firstNum([pick(raw, ['quality_hint', 'qualityHint', 'quality'], null)]),
+        visualMode: pick(raw, ['visual_mode', 'visualMode'], 'color'),
+        reason: pick(raw, ['reason', 'rationale', 'why'], ''),
+        copilotConfirmed: !!pick(raw, ['copilot_confirmed', 'copilotConfirmed'], false),
+        progressTtsShort: pick(raw, ['progress_tts_short', 'progressTtsShort'], '')
       };
     },
 
@@ -261,7 +293,7 @@
 
     /**
      * FinalReveal：四号位 + 三号位 → 一/五号位（原图仅此阶段下发）
-     * 标准结构：{ status, answer_text, evidence_bbox_norm, confidence, abstained,
+     * 标准结构：{ type, session_id, status, answer_text, evidence_bbox_norm, confidence, abstained,
      *             speech_output: { spoken_script, audio_base64, ttfa_ms },
      *             summary_metrics: { total_used_bytes, remaining_bytes, request_count, total_latency_ms },
      *             ground_truth_image_base64 }
@@ -273,6 +305,8 @@
       var metrics = pick(raw, ['summary_metrics', 'summaryMetrics', 'metrics'], null);
       if (!metrics || typeof metrics !== 'object') metrics = {};
       return {
+        type: 'FinalReveal',
+        sessionId: pick(raw, ['session_id', 'sessionId', 'sid'], ''),
         status: pick(raw, ['status'], null),
         conclusion: pick(raw, ['conclusion', 'answer', 'finalAnswer', 'final_answer', 'answer_text', 'answerText'], ''),
         evidenceBbox: normalizeBBox(pick(raw, ['evidence_bbox_norm', 'evidenceBboxNorm', 'evidenceBbox', 'evidence_bbox', 'evidence', 'bbox'], null), raw),
@@ -304,24 +338,538 @@
 
     /**
      * VoiceTranscript：二号位 → 一/三/四号位（声波字幕条使用；本组件只做只读展示，不发声）
-     * 标准结构：{ session_id, is_final, text, raw_asr_text, confidence, hotword_corrected,
+     * 标准结构：{ type, session_id, is_final, text, raw_asr_text, confidence, hotword_corrected,
      *             audio_duration_ms, asr_latency_ms, user_edited, pointer_hint }
      */
     voiceTranscript: function (raw) {
       raw = raw || {};
+      var hint = pick(raw, ['pointer_hint', 'pointerHint'], null);
+      if (hint != null && !Array.isArray(hint) && typeof hint === 'object') hint = [hint.x, hint.y];
       return {
+        type: 'VoiceTranscript',
         sessionId: pick(raw, ['session_id', 'sessionId'], ''),
         isFinal: !!pick(raw, ['is_final', 'isFinal'], false),
         text: pick(raw, ['text', 'transcript', 'asr_text', 'asrText'], ''),
         rawText: pick(raw, ['raw_asr_text', 'rawAsrText', 'raw_text'], ''),
         confidence: pick(raw, ['confidence', 'score'], null),
-        hotwordCorrected: !!pick(raw, ['hotword_corrected', 'hotwordCorrected'], false),
+        hotwordCorrected: !!pick(raw, ['hotword_corrected', 'hotwordCorrected', 'termCorrected'], false),
         audioDurationMs: asNumber(pick(raw, ['audio_duration_ms', 'audioDurationMs'], 0), 0),
         asrLatencyMs: asNumber(pick(raw, ['asr_latency_ms', 'asrLatencyMs'], 0), 0),
         userEdited: !!pick(raw, ['user_edited', 'userEdited'], false),
-        pointerHint: pick(raw, ['pointer_hint', 'pointerHint'], null)
+        pointerHint: hint
       };
     }
+  };
+
+  /* --------------------------------------------------------------------------
+   * 1.1 契约逐字段校验（对齐 docs/INTERFACES.md V0.1）
+   *   每个 validate.<contract>(raw, ctx) 返回 { type, ok, errors, warnings, fields }
+   *   fields 逐字段记录 ok / warn / error，便于联调时定位是三号位下发还是消费侧的问题。
+   *   校验只报告、不抛错：视觉组件始终宽容渲染，问题以 console + lp:contract 事件暴露。
+   * ------------------------------------------------------------------------ */
+  var MEDIA_FORMATS = ['jpeg', 'jpg', 'png', 'webp', 'gif'];
+  var CONTROL_MODES = ['autonomous', 'copilot', 'manual'];
+  var FINAL_STATUS = ['answered', 'abstained'];
+  // 红线「原图零泄漏」：SessionInit 绝不允许携带原图 / 原图路径字段
+  var ORIGINAL_LEAK_KEYS = [
+    'ground_truth_image_base64', 'groundTruthImage', 'groundTruth', 'original_image', 'originalImage',
+    'original_image_base64', 'original_path', 'originalPath', 'source_path', 'sourcePath',
+    'full_image_base64', 'raw_image_base64', 'image_path', 'imagePath'
+  ];
+  // 红线「语音流量独立记账」：VoiceTranscript 不应携带视觉预算字段
+  var BUDGET_KEYS = ['budget_bytes', 'used_bytes', 'remaining_bytes', 'encoded_bytes', 'budgetBytes', 'usedBytes', 'remainingBytes', 'encodedBytes'];
+
+  function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+  function isInt(v) { return isNum(v) && Math.floor(v) === v; }
+  function isStr(v) { return typeof v === 'string' && v.length > 0; }
+  function isBool(v) { return typeof v === 'boolean'; }
+  function has(raw, k) { return !!raw && raw[k] !== undefined && raw[k] !== null; }
+
+  function makeReport(type) {
+    return { type: type, ok: true, errors: [], warnings: [], fields: [] };
+  }
+  /** 记录单个字段的校验结果：ok | warn | error */
+  function field(rep, name, status, message) {
+    rep.fields.push({ field: name, status: status, message: message || '' });
+    if (status === 'error') { rep.ok = false; rep.errors.push({ field: name, message: message || '' }); }
+    else if (status === 'warn') { rep.warnings.push({ field: name, message: message || '' }); }
+    return status;
+  }
+  /** 读标准字段；标准名缺失但别名命中 → 记一条「非标准字段名」告警（null 是合法取值，算「已给出」） */
+  function readField(rep, raw, canonical, aliases, dflt) {
+    if (raw && raw[canonical] !== undefined) return { present: true, value: raw[canonical], canonical: true };
+    for (var i = 0; i < (aliases || []).length; i++) {
+      if (raw && raw[aliases[i]] !== undefined) {
+        field(rep, canonical, 'warn', '非标准字段名 "' + aliases[i] + '"，docs/INTERFACES.md 标准名为 "' + canonical + '"');
+        return { present: true, value: raw[aliases[i]], canonical: false };
+      }
+    }
+    return { present: false, value: dflt, canonical: false };
+  }
+  function checkTypeField(rep, raw, expected) {
+    if (raw.type === expected) field(rep, 'type', 'ok', expected);
+    else if (raw.type == null) field(rep, 'type', 'warn', '缺少 type 字段，应为 "' + expected + '"');
+    else field(rep, 'type', 'error', 'type 应为 "' + expected + '"，实际为 "' + raw.type + '"');
+  }
+  /** 媒体对象 { format, data_base64, encoded_bytes[, meta_bytes] } 逐字段校验 */
+  function checkMedia(rep, name, m, opts) {
+    opts = opts || {};
+    if (m == null) { field(rep, name, 'error', opts.missingMsg || '缺少 ' + name); return; }
+    if (typeof m === 'string') {
+      field(rep, name, 'warn', '应传对象 { format, data_base64, encoded_bytes' + (opts.meta ? ', meta_bytes' : '') + ' }，实际是裸字符串（旧占位写法）');
+      return;
+    }
+    if (!isObj(m)) { field(rep, name, 'error', '应为对象 { format, data_base64, encoded_bytes }'); return; }
+
+    var fmt = String(pick(m, ['format', 'mime', 'mime_type'], '')).toLowerCase().replace('jpg', 'jpeg');
+    if (!fmt) field(rep, name + '.format', 'warn', '缺少 format');
+    else if (MEDIA_FORMATS.indexOf(fmt) < 0) field(rep, name + '.format', 'warn', '非常见图片格式 "' + fmt + '"');
+    else field(rep, name + '.format', 'ok', fmt);
+
+    if (!isStr(pick(m, ['data_base64', 'dataBase64', 'base64', 'data'], ''))) field(rep, name + '.data_base64', 'error', 'data_base64 应为非空字符串');
+    else field(rep, name + '.data_base64', 'ok', '已提供');
+
+    var enc = pick(m, ['encoded_bytes', 'encodedBytes'], null);
+    if (!isInt(enc) || enc <= 0) field(rep, name + '.encoded_bytes', 'error', 'encoded_bytes 应为正整数');
+    else if (opts.maxBytes != null && enc > opts.maxBytes) field(rep, name + '.encoded_bytes', 'error', 'encoded_bytes=' + enc + ' 超过上限 ' + opts.maxBytes + ' B（' + (opts.maxMsg || '') + '）');
+    else field(rep, name + '.encoded_bytes', 'ok', enc + ' B');
+
+    if (opts.meta) {
+      var meta = pick(m, ['meta_bytes', 'metaBytes'], null);
+      if (!isInt(meta) || meta < 0) field(rep, name + '.meta_bytes', 'error', 'meta_bytes 应为非负整数');
+      else field(rep, name + '.meta_bytes', 'ok', meta + ' B');
+    }
+  }
+  /** bbox_norm 逐字段校验：4 个 0~1 数字，x1<x2、y1<y2 */
+  function checkBBox(rep, name, rawVal, opts) {
+    opts = opts || {};
+    if (rawVal == null) {
+      field(rep, name, opts.optional ? 'ok' : 'error', opts.optional ? 'null（拒答态可不给证据框）' : '缺少 ' + name);
+      return null;
+    }
+    var arr = Array.isArray(rawVal) ? rawVal : (isObj(rawVal) ? [rawVal.x1, rawVal.y1, rawVal.x2, rawVal.y2] : null);
+    if (!arr || arr.length !== 4) { field(rep, name, 'error', name + ' 应为 [x1, y1, x2, y2] 四元数组'); return null; }
+    var outOfRange = false, badType = false;
+    for (var i = 0; i < 4; i++) {
+      var v = arr[i];
+      if (!isNum(v)) badType = true;
+      else if (v < 0 || v > 1) outOfRange = true;
+    }
+    if (badType) { field(rep, name, 'error', name + ' 的四个坐标都应为 0~1 的数字'); return null; }
+    var reversed = arr[0] > arr[2] || arr[1] > arr[3];
+    var b = normalizeBBox(arr);
+    if (!b) { field(rep, name, 'error', name + ' 需满足 x1<x2、y1<y2 且边长 > 0.002'); return null; }
+    var txt = '[' + b.map(function (x) { return Math.round(x * 10000) / 10000; }).join(', ') + ']';
+    if (reversed) field(rep, name, 'warn', '应满足 x1<x2、y1<y2，已按 min/max 规整为 ' + txt);
+    else if (outOfRange) field(rep, name, 'warn', '坐标超出 0~1 范围，已按归一化裁切为 ' + txt);
+    else field(rep, name, 'ok', txt);
+    return b;
+  }
+
+  var validate = {
+    /** SessionInit 逐字段校验（ctx 未使用，保留统一签名） */
+    sessionInit: function (raw) {
+      var rep = makeReport('SessionInit');
+      if (!isObj(raw)) { field(rep, '(root)', 'error', 'SessionInit 应为 JSON 对象'); return rep; }
+      checkTypeField(rep, raw, 'SessionInit');
+
+      // —— 红线：原图零泄漏 ——
+      var leaked = ORIGINAL_LEAK_KEYS.filter(function (k) { return raw[k] !== undefined && raw[k] !== null && raw[k] !== ''; });
+      if (leaked.length) field(rep, '(红线) 原图零泄漏', 'error', 'SessionInit 不得携带原图字段：' + leaked.join(', '));
+      else field(rep, '(红线) 原图零泄漏', 'ok', '未携带原图 / 原图路径字段');
+
+      var f = readField(rep, raw, 'session_id', ['sessionId', 'id'], '');
+      if (!f.present) field(rep, 'session_id', 'error', '缺少 session_id');
+      else if (f.canonical) field(rep, 'session_id', isStr(f.value) ? 'ok' : 'error', isStr(f.value) ? f.value : 'session_id 应为非空字符串');
+
+      f = readField(rep, raw, 'budget_bytes', ['budgetBytes', 'budget'], null);
+      var budget = f.value;
+      if (!f.present) field(rep, 'budget_bytes', 'error', '缺少 budget_bytes（默认 10240 = 10KB）');
+      else if (f.canonical) {
+        if (!isInt(budget) || budget <= 0) field(rep, 'budget_bytes', 'error', 'budget_bytes 应为正整数（标准 10240 = 10KB）');
+        else if (budget === 10240) field(rep, 'budget_bytes', 'ok', '10,240 B（10KB 红线）');
+        else field(rep, 'budget_bytes', 'warn', budget + ' B（非 10KB 标准档位，仅用于预算灵敏度实验）');
+      }
+
+      f = readField(rep, raw, 'used_bytes', ['usedBytes'], null);
+      var used = f.value;
+      if (!f.present) field(rep, 'used_bytes', 'error', '缺少 used_bytes');
+      else if (f.canonical) field(rep, 'used_bytes', isNum(used) && used >= 0 ? 'ok' : 'error', isNum(used) && used >= 0 ? used + ' B' : 'used_bytes 应为非负数字');
+
+      f = readField(rep, raw, 'remaining_bytes', ['remainingBytes'], null);
+      var remain = f.value;
+      if (!f.present) field(rep, 'remaining_bytes', 'error', '缺少 remaining_bytes');
+      else if (f.canonical) field(rep, 'remaining_bytes', isNum(remain) && remain >= 0 ? 'ok' : 'error', isNum(remain) && remain >= 0 ? remain + ' B' : 'remaining_bytes 应为非负数字');
+
+      if (isNum(used) && isNum(remain) && isInt(budget)) {
+        if (used + remain !== budget) field(rep, '账本恒等式', 'error', 'used_bytes + remaining_bytes = ' + (used + remain) + ' ≠ budget_bytes = ' + budget);
+        else field(rep, '账本恒等式', 'ok', used + ' + ' + remain + ' = ' + budget);
+      }
+
+      f = readField(rep, raw, 'aspect_ratio', ['aspectRatio', 'aspect'], null);
+      if (!f.present) field(rep, 'aspect_ratio', 'error', '缺少 aspect_ratio');
+      else if (f.canonical) {
+        if (!isNum(f.value) || f.value <= 0) field(rep, 'aspect_ratio', 'error', 'aspect_ratio 应为正数');
+        else if (f.value < 0.2 || f.value > 5) field(rep, 'aspect_ratio', 'warn', f.value + '（超出常见范围 0.2~5）');
+        else field(rep, 'aspect_ratio', 'ok', String(f.value));
+      }
+
+      var thumb = pick(raw, ['thumbnail', 'thumbnailSrc', 'thumbnail_src', 'thumbnail_base64', 'thumb'], null);
+      checkMedia(rep, 'thumbnail', thumb, { meta: true, missingMsg: '缺少 thumbnail（缩略图，字节必须立即计入 10KB 账本）' });
+      if (isObj(thumb) && isNum(used)) {
+        var tb = pick(thumb, ['encoded_bytes', 'encodedBytes'], null), tm = pick(thumb, ['meta_bytes', 'metaBytes'], null);
+        if (isInt(tb) && isInt(tm)) {
+          if (used < tb + tm) field(rep, 'used_bytes ≥ thumbnail', 'error', 'used_bytes=' + used + ' 小于缩略图 encoded_bytes+meta_bytes=' + (tb + tm) + '（缩略图必须立即入账）');
+          else field(rep, 'used_bytes ≥ thumbnail', 'ok', '缩略图 ' + (tb + tm) + ' B 已计入账本');
+        }
+      }
+
+      var trad = pick(raw, ['traditional_baseline_10kb', 'traditionalBaseline10kb', 'traditional_baseline', 'traditionalBaseline', 'traditional'], null);
+      if (trad == null) field(rep, 'traditional_baseline_10kb', 'warn', '未提供传统 10KB 整图基线（左侧对照画布将为空）');
+      else checkMedia(rep, 'traditional_baseline_10kb', trad, { maxBytes: 10240, maxMsg: 'Group A 整图压缩上限 10KB = 10,240 B' });
+
+      f = readField(rep, raw, 'scene_type', ['sceneType', 'scene'], null);
+      if (!f.present) field(rep, 'scene_type', 'warn', '缺少 scene_type');
+      else if (f.canonical) field(rep, 'scene_type', isStr(f.value) ? 'ok' : 'warn', isStr(f.value) ? f.value : 'scene_type 应为非空字符串');
+
+      f = readField(rep, raw, 'control_mode', ['controlMode', 'mode'], null);
+      if (!f.present) field(rep, 'control_mode', 'warn', '缺少 control_mode');
+      else if (f.canonical) field(rep, 'control_mode', CONTROL_MODES.indexOf(f.value) > -1 ? 'ok' : 'warn', CONTROL_MODES.indexOf(f.value) > -1 ? f.value : 'control_mode 应为 ' + CONTROL_MODES.join(' / '));
+      return rep;
+    },
+
+    /** VoiceTranscript 逐字段校验 */
+    voiceTranscript: function (raw) {
+      var rep = makeReport('VoiceTranscript');
+      if (!isObj(raw)) { field(rep, '(root)', 'error', 'VoiceTranscript 应为 JSON 对象'); return rep; }
+      checkTypeField(rep, raw, 'VoiceTranscript');
+
+      // —— 红线：本地语音流量独立记账，不占 10KB 图像预算 ——
+      var carried = BUDGET_KEYS.filter(function (k) { return raw[k] !== undefined && raw[k] !== null; });
+      if (carried.length) field(rep, '(红线) 语音流量独立记账', 'warn', 'VoiceTranscript 不应携带视觉预算字段：' + carried.join(', '));
+      else field(rep, '(红线) 语音流量独立记账', 'ok', '未携带视觉预算字段');
+
+      var f = readField(rep, raw, 'session_id', ['sessionId', 'sid'], '');
+      if (!f.present) field(rep, 'session_id', 'error', '缺少 session_id');
+      else if (f.canonical) field(rep, 'session_id', isStr(f.value) ? 'ok' : 'error', isStr(f.value) ? f.value : 'session_id 应为非空字符串');
+
+      f = readField(rep, raw, 'is_final', ['isFinal'], null);
+      var isFinal = f.present ? !!f.value : false;
+      if (!f.present) field(rep, 'is_final', 'error', '缺少 is_final');
+      else if (f.canonical) field(rep, 'is_final', isBool(f.value) ? 'ok' : 'error', isBool(f.value) ? String(f.value) : 'is_final 应为布尔值');
+
+      f = readField(rep, raw, 'text', ['transcript'], null);
+      if (!f.present) { if (isFinal) field(rep, 'text', 'error', 'is_final=true 时 text 不能为空'); else field(rep, 'text', 'warn', '缺少 text（实时转写预览）'); }
+      else if (f.canonical) field(rep, 'text', isStr(f.value) ? 'ok' : (isFinal ? 'error' : 'warn'), isStr(f.value) ? f.value : 'text 应为非空字符串');
+
+      f = readField(rep, raw, 'raw_asr_text', ['rawAsrText', 'raw_text'], null);
+      if (!f.present) field(rep, 'raw_asr_text', 'warn', '缺少 raw_asr_text（ASR 原始文本）');
+      else if (f.canonical) field(rep, 'raw_asr_text', typeof f.value === 'string' ? 'ok' : 'warn', typeof f.value === 'string' ? f.value : 'raw_asr_text 应为字符串');
+
+      f = readField(rep, raw, 'confidence', ['score'], null);
+      if (!f.present) field(rep, 'confidence', 'warn', '缺少 confidence');
+      else if (f.canonical) field(rep, 'confidence', isNum(f.value) && f.value >= 0 && f.value <= 1 ? 'ok' : 'error', isNum(f.value) && f.value >= 0 && f.value <= 1 ? String(f.value) : 'confidence 应在 0~1 之间');
+
+      f = readField(rep, raw, 'hotword_corrected', ['hotwordCorrected', 'termCorrected'], null);
+      if (!f.present) field(rep, 'hotword_corrected', 'warn', '缺少 hotword_corrected');
+      else if (f.canonical) field(rep, 'hotword_corrected', isBool(f.value) ? 'ok' : 'error', isBool(f.value) ? String(f.value) : 'hotword_corrected 应为布尔值');
+
+      f = readField(rep, raw, 'audio_duration_ms', ['audioDurationMs'], null);
+      if (!f.present) field(rep, 'audio_duration_ms', 'warn', '缺少 audio_duration_ms');
+      else if (f.canonical) field(rep, 'audio_duration_ms', isNum(f.value) && f.value >= 0 ? 'ok' : 'error', isNum(f.value) && f.value >= 0 ? f.value + ' ms' : 'audio_duration_ms 应为非负数字');
+
+      f = readField(rep, raw, 'asr_latency_ms', ['asrLatencyMs'], null);
+      if (!f.present) field(rep, 'asr_latency_ms', 'warn', '缺少 asr_latency_ms');
+      else if (f.canonical) field(rep, 'asr_latency_ms', isNum(f.value) && f.value >= 0 ? 'ok' : 'error', isNum(f.value) && f.value >= 0 ? f.value + ' ms' : 'asr_latency_ms 应为非负数字');
+
+      f = readField(rep, raw, 'user_edited', ['userEdited'], null);
+      if (!f.present) field(rep, 'user_edited', 'warn', '缺少 user_edited');
+      else if (f.canonical) field(rep, 'user_edited', isBool(f.value) ? 'ok' : 'error', isBool(f.value) ? String(f.value) : 'user_edited 应为布尔值');
+
+      f = readField(rep, raw, 'pointer_hint', ['pointerHint'], null);
+      if (!f.present) field(rep, 'pointer_hint', 'warn', '缺少 pointer_hint（无点击提示时显式给 null）');
+      else if (f.canonical) {
+        var hint = f.value;
+        if (hint === null) field(rep, 'pointer_hint', 'ok', 'null');
+        else if (Array.isArray(hint) && hint.length === 2 && isNum(hint[0]) && isNum(hint[1]) && hint[0] >= 0 && hint[0] <= 1 && hint[1] >= 0 && hint[1] <= 1) field(rep, 'pointer_hint', 'ok', '[' + hint[0] + ', ' + hint[1] + ']');
+        else field(rep, 'pointer_hint', 'error', 'pointer_hint 应为 null 或归一化坐标 [x, y]（0.0~1.0）');
+      }
+      return rep;
+    },
+
+    /** RegionRequest 逐字段校验 */
+    regionRequest: function (raw) {
+      var rep = makeReport('RegionRequest');
+      if (!isObj(raw)) { field(rep, '(root)', 'error', 'RegionRequest 应为 JSON 对象'); return rep; }
+      checkTypeField(rep, raw, 'RegionRequest');
+
+      var f = readField(rep, raw, 'session_id', ['sessionId', 'sid'], '');
+      if (!f.present) field(rep, 'session_id', 'error', '缺少 session_id');
+      else if (f.canonical) field(rep, 'session_id', isStr(f.value) ? 'ok' : 'error', isStr(f.value) ? f.value : 'session_id 应为非空字符串');
+
+      f = readField(rep, raw, 'round_index', ['roundIndex', 'round'], null);
+      if (!f.present) field(rep, 'round_index', 'error', '缺少 round_index');
+      else if (f.canonical) field(rep, 'round_index', isInt(f.value) && f.value >= 1 ? 'ok' : 'error', isInt(f.value) && f.value >= 1 ? String(f.value) : 'round_index 应为 ≥ 1 的整数');
+
+      f = readField(rep, raw, 'requester', ['source'], null);
+      if (!f.present) field(rep, 'requester', 'warn', '缺少 requester（autonomous / copilot / manual）');
+      else if (f.canonical) field(rep, 'requester', CONTROL_MODES.indexOf(f.value) > -1 ? 'ok' : 'warn', CONTROL_MODES.indexOf(f.value) > -1 ? f.value : 'requester 应为 ' + CONTROL_MODES.join(' / '));
+
+      var bboxRaw = pick(raw, ['bbox_norm', 'bboxNorm', 'bbox', 'roi', 'region', 'coords', 'box'], null);
+      if (!has(raw, 'bbox_norm') && bboxRaw != null) field(rep, 'bbox_norm', 'warn', '非标准字段名（bbox），docs/INTERFACES.md 标准名为 "bbox_norm"');
+      checkBBox(rep, 'bbox_norm', bboxRaw, {});
+
+      f = readField(rep, raw, 'max_bytes', ['maxBytes', 'targetBytes', 'target_bytes'], null);
+      if (!f.present) field(rep, 'max_bytes', 'warn', '缺少 max_bytes（目标字节上限，建议显式给出）');
+      else if (f.canonical) {
+        if (f.value === null) field(rep, 'max_bytes', 'warn', 'max_bytes 为 null（由网关按剩余预算决定）');
+        else if (!isInt(f.value) || f.value <= 0) field(rep, 'max_bytes', 'error', 'max_bytes 应为正整数');
+        else if (f.value > 10240) field(rep, 'max_bytes', 'warn', f.value + ' B 超过单次 10KB 预算');
+        else field(rep, 'max_bytes', 'ok', f.value + ' B');
+      }
+
+      f = readField(rep, raw, 'quality_hint', ['qualityHint', 'quality'], null);
+      if (!f.present) field(rep, 'quality_hint', 'warn', '缺少 quality_hint（0~100，可为 null）');
+      else if (f.canonical) {
+        if (f.value === null) field(rep, 'quality_hint', 'ok', 'null');
+        else if (!isInt(f.value) || f.value < 0 || f.value > 100) field(rep, 'quality_hint', 'warn', 'quality_hint 应为 0~100 的整数');
+        else field(rep, 'quality_hint', 'ok', String(f.value));
+      }
+
+      f = readField(rep, raw, 'visual_mode', ['visualMode'], null);
+      if (!f.present) field(rep, 'visual_mode', 'warn', '缺少 visual_mode（如 color / gray）');
+      else if (f.canonical) field(rep, 'visual_mode', isStr(f.value) ? 'ok' : 'warn', isStr(f.value) ? f.value : 'visual_mode 应为非空字符串');
+
+      f = readField(rep, raw, 'reason', ['rationale', 'why'], null);
+      if (!f.present) field(rep, 'reason', 'warn', '缺少 reason（请求理由）');
+      else if (f.canonical) field(rep, 'reason', isStr(f.value) ? 'ok' : 'warn', isStr(f.value) ? f.value : 'reason 应为字符串');
+
+      f = readField(rep, raw, 'copilot_confirmed', ['copilotConfirmed'], null);
+      if (!f.present) field(rep, 'copilot_confirmed', 'warn', '缺少 copilot_confirmed');
+      else if (f.canonical) field(rep, 'copilot_confirmed', isBool(f.value) ? 'ok' : 'error', isBool(f.value) ? String(f.value) : 'copilot_confirmed 应为布尔值');
+
+      f = readField(rep, raw, 'progress_tts_short', ['progressTtsShort'], null);
+      if (!f.present) field(rep, 'progress_tts_short', 'warn', '缺少 progress_tts_short（过程播报短句）');
+      else if (f.canonical) field(rep, 'progress_tts_short', isStr(f.value) ? 'ok' : 'warn', isStr(f.value) ? f.value : 'progress_tts_short 应为字符串');
+      return rep;
+    },
+
+    /** RegionPacket 逐字段校验；ctx.budgetBytes 给出时校验账本恒等式 */
+    regionPacket: function (raw, ctx) {
+      var rep = makeReport('RegionPacket');
+      ctx = ctx || {};
+      if (!isObj(raw)) { field(rep, '(root)', 'error', 'RegionPacket 应为 JSON 对象'); return rep; }
+      checkTypeField(rep, raw, 'RegionPacket');
+
+      var f = readField(rep, raw, 'session_id', ['sessionId', 'sid'], '');
+      if (!f.present) field(rep, 'session_id', 'error', '缺少 session_id');
+      else if (f.canonical) field(rep, 'session_id', isStr(f.value) ? 'ok' : 'error', isStr(f.value) ? f.value : 'session_id 应为非空字符串');
+
+      f = readField(rep, raw, 'round_index', ['roundIndex', 'round', 'step'], null);
+      if (!f.present) field(rep, 'round_index', 'error', '缺少 round_index');
+      else if (f.canonical) field(rep, 'round_index', isInt(f.value) && f.value >= 1 ? 'ok' : 'error', isInt(f.value) && f.value >= 1 ? String(f.value) : 'round_index 应为 ≥ 1 的整数');
+
+      f = readField(rep, raw, 'accepted', ['ok', 'success'], null);
+      var accepted = f.present ? !!f.value : true;
+      if (!f.present) field(rep, 'accepted', 'error', '缺少 accepted（网关是否接受本次请求）');
+      else if (f.canonical) field(rep, 'accepted', isBool(f.value) ? 'ok' : 'error', isBool(f.value) ? String(f.value) : 'accepted 应为布尔值');
+
+      f = readField(rep, raw, 'reject_reason', ['rejectReason', 'reject'], null);
+      if (!accepted) {
+        if (!f.present || !isStr(f.value)) field(rep, 'reject_reason', 'error', 'accepted=false 时必须给出 reject_reason（如 budget_exceeded）');
+        else if (f.canonical) field(rep, 'reject_reason', 'ok', f.value);
+      } else if (f.present && f.value != null) {
+        field(rep, 'reject_reason', 'warn', 'accepted=true 时 reject_reason 应为 null');
+      } else if (f.canonical) {
+        field(rep, 'reject_reason', 'ok', 'null');
+      }
+
+      f = readField(rep, raw, 'cache_hit', ['cacheHit', 'cached'], null);
+      var cacheHit = f.present ? !!f.value : false;
+      if (!f.present) field(rep, 'cache_hit', 'warn', '缺少 cache_hit（默认按 false）');
+      else if (f.canonical) field(rep, 'cache_hit', isBool(f.value) ? 'ok' : 'error', isBool(f.value) ? String(f.value) : 'cache_hit 应为布尔值');
+
+      var bboxRaw = pick(raw, ['bbox_norm', 'bboxNorm', 'bbox', 'roi', 'region', 'coords', 'box'], null);
+      if (!has(raw, 'bbox_norm') && bboxRaw != null) field(rep, 'bbox_norm', 'warn', '非标准字段名（bbox），docs/INTERFACES.md 标准名为 "bbox_norm"');
+      checkBBox(rep, 'bbox_norm', bboxRaw, { optional: !accepted });
+
+      // crop：accepted=true 时必需；accepted=false 时不应携带图像
+      var crop = pick(raw, ['crop', 'slice_image', 'region_image'], null);
+      if (accepted) {
+        if (crop == null) {
+          var flat = pick(raw, ['image', 'imageBase64', 'image_base64', 'slice', 'sliceBase64', 'payload'], null);
+          if (flat != null) field(rep, 'crop', 'warn', '使用了扁平图像字段（image / encodedBytes），标准结构为 crop.{format, visual_mode, data_base64, encoded_bytes, meta_bytes}');
+          else field(rep, 'crop', 'error', 'accepted=true 时必须携带 crop');
+        } else if (!isObj(crop)) {
+          field(rep, 'crop', 'error', 'crop 应为对象 { format, visual_mode, data_base64, encoded_bytes, meta_bytes }');
+        } else {
+          checkMedia(rep, 'crop', crop, { meta: true, missingMsg: '缺少 crop' });
+          var vm = pick(crop, ['visual_mode', 'visualMode'], null);
+          if (!isStr(vm)) field(rep, 'crop.visual_mode', 'warn', '缺少 crop.visual_mode');
+          else field(rep, 'crop.visual_mode', 'ok', vm);
+          var ce = pick(crop, ['encoded_bytes', 'encodedBytes'], null);
+          if (cacheHit && isInt(ce) && ce > 0) field(rep, '缓存复用 0 字节', 'error', 'cache_hit=true 时 encoded_bytes 应为 0（重复命中缓存按 0 字节复用），实际 ' + ce + ' B');
+          else if (cacheHit && isInt(ce)) field(rep, '缓存复用 0 字节', 'ok', '命中缓存，图像 0 字节复用');
+        }
+      } else if (crop != null) {
+        field(rep, 'crop', 'warn', 'accepted=false 时不应携带 crop 图像');
+      }
+
+      f = readField(rep, raw, 'used_bytes', ['usedBytes', 'total_used_bytes', 'totalUsedBytes'], null);
+      var used = f.value;
+      if (!f.present) field(rep, 'used_bytes', 'error', '缺少 used_bytes');
+      else if (f.canonical) field(rep, 'used_bytes', isNum(used) && used >= 0 ? 'ok' : 'error', isNum(used) && used >= 0 ? used + ' B' : 'used_bytes 应为非负数字');
+
+      f = readField(rep, raw, 'remaining_bytes', ['remainingBytes'], null);
+      var remain = f.value;
+      if (!f.present) field(rep, 'remaining_bytes', 'error', '缺少 remaining_bytes');
+      else if (f.canonical) field(rep, 'remaining_bytes', isNum(remain) && remain >= 0 ? 'ok' : 'error', isNum(remain) && remain >= 0 ? remain + ' B' : 'remaining_bytes 应为非负数字');
+
+      var budget = ctx.budgetBytes != null ? ctx.budgetBytes : pick(raw, ['budget_bytes', 'budgetBytes'], null);
+      if (isNum(used) && isNum(remain) && isNum(budget)) {
+        if (used + remain !== budget) field(rep, '账本恒等式', 'error', 'used_bytes + remaining_bytes = ' + (used + remain) + ' ≠ budget_bytes = ' + budget);
+        else field(rep, '账本恒等式', 'ok', used + ' + ' + remain + ' = ' + budget);
+      }
+      return rep;
+    },
+
+    /** FinalReveal 逐字段校验；ctx.budgetBytes 给出时校验账本恒等式 */
+    finalReveal: function (raw, ctx) {
+      var rep = makeReport('FinalReveal');
+      ctx = ctx || {};
+      if (!isObj(raw)) { field(rep, '(root)', 'error', 'FinalReveal 应为 JSON 对象'); return rep; }
+      checkTypeField(rep, raw, 'FinalReveal');
+
+      var f = readField(rep, raw, 'session_id', ['sessionId', 'sid'], '');
+      if (!f.present) field(rep, 'session_id', 'error', '缺少 session_id');
+      else if (f.canonical) field(rep, 'session_id', isStr(f.value) ? 'ok' : 'error', isStr(f.value) ? f.value : 'session_id 应为非空字符串');
+
+      f = readField(rep, raw, 'status', [], null);
+      var status = f.present ? f.value : null;
+      if (!f.present) field(rep, 'status', 'error', '缺少 status（answered / abstained）');
+      else if (FINAL_STATUS.indexOf(status) < 0) field(rep, 'status', 'warn', 'status 应为 answered / abstained，实际为 ' + JSON.stringify(status));
+      else field(rep, 'status', 'ok', status);
+
+      f = readField(rep, raw, 'abstained', ['refused', 'isAbstained'], null);
+      var abstained = f.present ? !!f.value : (status === 'abstained');
+      if (!f.present) field(rep, 'abstained', 'warn', '缺少 abstained（默认按 status 推断）');
+      else if (f.canonical) field(rep, 'abstained', isBool(f.value) ? 'ok' : 'error', isBool(f.value) ? String(f.value) : 'abstained 应为布尔值');
+      if (f.present && status && (!!f.value) !== (status === 'abstained')) field(rep, 'abstained ↔ status', 'warn', 'abstained=' + !!f.value + ' 与 status="' + status + '" 不一致');
+
+      f = readField(rep, raw, 'answer_text', ['answerText', 'conclusion', 'finalAnswer'], null);
+      if (!f.present || !isStr(f.value)) {
+        if (abstained) field(rep, 'answer_text', 'ok', '拒答态可不给结论，但应给出拒答说明');
+        else field(rep, 'answer_text', 'error', '未拒答时必须给出非空 answer_text');
+      } else if (f.canonical) field(rep, 'answer_text', 'ok', f.value);
+
+      var bboxRaw = pick(raw, ['evidence_bbox_norm', 'evidenceBboxNorm', 'evidenceBbox', 'evidence_bbox'], null);
+      if (!has(raw, 'evidence_bbox_norm') && bboxRaw != null) field(rep, 'evidence_bbox_norm', 'warn', '非标准字段名（evidenceBbox），docs/INTERFACES.md 标准名为 "evidence_bbox_norm"');
+      checkBBox(rep, 'evidence_bbox_norm', bboxRaw, { optional: abstained });
+
+      f = readField(rep, raw, 'confidence', ['score'], null);
+      if (!f.present) {
+        if (abstained) field(rep, 'confidence', 'ok', 'null（拒答态）');
+        else field(rep, 'confidence', 'warn', '缺少 confidence');
+      } else if (f.canonical) {
+        if (f.value === null) field(rep, 'confidence', abstained ? 'ok' : 'warn', 'null');
+        else if (!isNum(f.value) || f.value < 0 || f.value > 1) field(rep, 'confidence', 'error', 'confidence 应在 0~1 之间');
+        else field(rep, 'confidence', 'ok', String(f.value));
+      }
+
+      var speech = pick(raw, ['speech_output', 'speechOutput', 'speech'], null);
+      if (!isObj(speech)) {
+        field(rep, 'speech_output', 'error', '缺少 speech_output { spoken_script, audio_base64, ttfa_ms }');
+      } else {
+        var ss = pick(speech, ['spoken_script', 'spokenScript', 'script', 'text'], null);
+        if (!isStr(ss)) field(rep, 'speech_output.spoken_script', 'error', 'spoken_script 应为非空字符串（口语化播报文案）');
+        else field(rep, 'speech_output.spoken_script', 'ok', ss.length + ' 字');
+        if (speech.audio_base64 === undefined) field(rep, 'speech_output.audio_base64', 'warn', '缺少 audio_base64（无 TTS 时显式给 null）');
+        else if (speech.audio_base64 !== null && !isStr(speech.audio_base64)) field(rep, 'speech_output.audio_base64', 'error', 'audio_base64 应为 base64 字符串或 null');
+        else field(rep, 'speech_output.audio_base64', 'ok', speech.audio_base64 === null ? 'null' : '有 TTS 音频');
+        var ttfa = pick(speech, ['ttfa_ms', 'ttfaMs'], null);
+        if (ttfa == null) field(rep, 'speech_output.ttfa_ms', 'warn', '缺少 ttfa_ms（首字音频延迟）');
+        else if (!isNum(ttfa) || ttfa < 0) field(rep, 'speech_output.ttfa_ms', 'error', 'ttfa_ms 应为非负数字');
+        else field(rep, 'speech_output.ttfa_ms', 'ok', ttfa + ' ms');
+      }
+
+      var metrics = pick(raw, ['summary_metrics', 'summaryMetrics', 'metrics'], null);
+      if (!isObj(metrics)) {
+        field(rep, 'summary_metrics', 'error', '缺少 summary_metrics { total_used_bytes, remaining_bytes, request_count, total_latency_ms }');
+      } else {
+        var mu = pick(metrics, ['total_used_bytes', 'totalUsedBytes', 'used_bytes', 'usedBytes'], null);
+        var mr = pick(metrics, ['remaining_bytes', 'remainingBytes'], null);
+        if (!isInt(mu) || mu < 0) field(rep, 'summary_metrics.total_used_bytes', 'error', 'total_used_bytes 应为非负整数');
+        else field(rep, 'summary_metrics.total_used_bytes', 'ok', mu + ' B');
+        if (!isInt(mr) || mr < 0) field(rep, 'summary_metrics.remaining_bytes', 'error', 'remaining_bytes 应为非负整数');
+        else field(rep, 'summary_metrics.remaining_bytes', 'ok', mr + ' B');
+        var budget = ctx.budgetBytes != null ? ctx.budgetBytes : pick(raw, ['budget_bytes', 'budgetBytes'], null);
+        if (isInt(mu) && isInt(mr) && isNum(budget)) {
+          if (mu + mr !== budget) field(rep, '账本恒等式', 'error', 'total_used_bytes + remaining_bytes = ' + (mu + mr) + ' ≠ budget_bytes = ' + budget);
+          else field(rep, '账本恒等式', 'ok', mu + ' + ' + mr + ' = ' + budget);
+        }
+        var rc = pick(metrics, ['request_count', 'requestCount'], null);
+        if (!isInt(rc) || rc < 0) field(rep, 'summary_metrics.request_count', 'error', 'request_count 应为非负整数');
+        else field(rep, 'summary_metrics.request_count', 'ok', String(rc));
+        var lat = pick(metrics, ['total_latency_ms', 'totalLatencyMs'], null);
+        if (!isNum(lat) || lat < 0) field(rep, 'summary_metrics.total_latency_ms', 'error', 'total_latency_ms 应为非负数字');
+        else field(rep, 'summary_metrics.total_latency_ms', 'ok', lat + ' ms');
+      }
+
+      f = readField(rep, raw, 'ground_truth_image_base64', ['groundTruth', 'groundTruthImage', 'ground_truth', 'originalImage'], null);
+      if (!f.present || !isStr(f.value)) {
+        if (abstained) field(rep, 'ground_truth_image_base64', 'ok', 'null（拒答态）');
+        else field(rep, 'ground_truth_image_base64', 'error', 'answered 时必须由三号位在终局下发 ground_truth_image_base64');
+      } else if (f.canonical) {
+        field(rep, 'ground_truth_image_base64', 'ok', '已下发（仅终局可见）');
+      }
+      return rep;
+    }
+  };
+
+  var VALIDATORS = {
+    SessionInit: validate.sessionInit, sessionInit: validate.sessionInit,
+    VoiceTranscript: validate.voiceTranscript, voiceTranscript: validate.voiceTranscript,
+    RegionRequest: validate.regionRequest, regionRequest: validate.regionRequest,
+    RegionPacket: validate.regionPacket, regionPacket: validate.regionPacket,
+    FinalReveal: validate.finalReveal, finalReveal: validate.finalReveal
+  };
+
+  contracts.validate = validate;
+  /** 按契约类型分发校验：contracts.check('SessionInit', raw, { budgetBytes }) */
+  contracts.check = function (type, raw, ctx) {
+    var fn = VALIDATORS[type] || VALIDATORS[String(type || '').toLowerCase()];
+    if (!fn) return { type: type, ok: false, errors: [{ field: 'type', message: '未知契约类型：' + type }], warnings: [], fields: [] };
+    return fn(raw, ctx || {});
+  };
+  /** 最近一次校验报告，按契约类型索引：contracts.reports.SessionInit */
+  contracts.reports = {};
+  /**
+   * 运行校验 + 把问题打到控制台 + 在 target 上派发 lp:contract 事件（detail 为校验报告）。
+   * 视觉组件入口统一调用它：只报告、不抛错、不阻塞渲染。
+   * opts: { budgetBytes, target, quiet, label }
+   */
+  contracts.audit = function (type, raw, opts) {
+    opts = opts || {};
+    var rep = contracts.check(type, raw, opts);
+    rep.at = opts.label || '';
+    rep.time = Date.now();
+    contracts.reports[rep.type || type] = rep;
+    var tag = '[LastPixel][契约] ' + (rep.type || type);
+    if (!rep.ok) {
+      console.error(tag + ' 校验未通过：' + rep.errors.length + ' 项错误 / ' + rep.warnings.length + ' 项告警', rep.errors.concat(rep.warnings));
+    } else if (rep.warnings.length && !opts.quiet) {
+      console.warn(tag + ' 有 ' + rep.warnings.length + ' 项告警', rep.warnings);
+    }
+    if (opts.target && opts.target.dispatchEvent) {
+      var CE = global.CustomEvent || (typeof CustomEvent === 'function' ? CustomEvent : null);
+      if (CE) {
+        try {
+          opts.target.dispatchEvent(new CE('lp:contract', { detail: rep, bubbles: true }));
+        } catch (err) { /* noop */ }
+      }
+    }
+    return rep;
   };
 
   /* --------------------------------------------------------------------------
@@ -815,6 +1363,7 @@
    */
   PixelCanvas.prototype.setSessionInit = function (raw) {
     var self = this;
+    contracts.audit('SessionInit', raw, { target: this.root, label: 'setSessionInit' });
     var s = contracts.sessionInit(raw);
     var st = this.state;
     st.session = s;
@@ -899,6 +1448,7 @@
     var self = this;
     var st = this.state;
     return new Promise(function (resolve) {
+      contracts.audit('RegionPacket', raw, { target: self.root, budgetBytes: st.budget.total, label: 'applyRegionPacket' });
       var p = contracts.regionPacket(raw);
       if (!p.bbox) {
         console.warn('[LastPixel] RegionPacket 缺少合法 bbox，已忽略：', raw);
@@ -1038,6 +1588,7 @@
 
   /** Copilot 推荐虚线框：{bbox, estBytes, label}（也可直接传 RegionRequest） */
   PixelCanvas.prototype.showRecommendation = function (raw) {
+    if (raw && raw.type === 'RegionRequest') contracts.audit('RegionRequest', raw, { target: this.root, label: 'showRecommendation' });
     var rec = contracts.recommendation(raw);
     if (!rec.bbox) return null;
     this.state.recommendation = rec;
@@ -1114,33 +1665,21 @@
     var st = this.state;
     var round = st.slices.length + 1;
     var bbox4 = bbox.map(function (v) { return Math.round(v * 10000) / 10000; });
-    var sid = st.session ? st.session.sessionId : undefined;
-    // 字段同时给出 docs/INTERFACES.md 的标准名（snake_case）与 camelCase 别名，任一侧消费均可
+    // 严格按 docs/INTERFACES.md 的标准字段产出 RegionRequest（snake_case，无驼峰别名）
     var req = {
       type: 'RegionRequest',
-      session_id: sid,
-      sessionId: sid,
+      session_id: st.session ? st.session.sessionId : '',
       round_index: round,
-      round: round,
       requester: 'manual',
       bbox_norm: bbox4,
-      bbox: bbox4,
-      max_bytes: this.opts.targetBytes,
-      targetBytes: this.opts.targetBytes,
+      max_bytes: this.opts.targetBytes != null ? this.opts.targetBytes : null,
       quality_hint: null,
       visual_mode: 'color',
       reason: 'manual',
       copilot_confirmed: true,
-      copilotConfirmed: true,
-      progress_tts_short: '正在放大手动选区',
-      source: 'manual'
+      progress_tts_short: '正在放大手动选区'
     };
-    if (st.imageWidth && st.imageHeight) {
-      req.pixels = {
-        x: Math.round(bbox[0] * st.imageWidth), y: Math.round(bbox[1] * st.imageHeight),
-        w: Math.round((bbox[2] - bbox[0]) * st.imageWidth), h: Math.round((bbox[3] - bbox[1]) * st.imageHeight)
-      };
-    }
+    contracts.audit('RegionRequest', req, { target: this.root, label: 'manual-select' });
     this.root.dispatchEvent(new CustomEvent('lp:select', { detail: req, bubbles: true }));
     if (typeof this.opts.onSelect === 'function') {
       try { this.opts.onSelect(req, bbox, this); } catch (err) { console.error(err); }
@@ -1247,6 +1786,7 @@
   /** 一步消费 FinalReveal：揭晓原图 + 高亮证据框 */
   PixelCanvas.prototype.applyFinalReveal = function (raw) {
     var self = this;
+    contracts.audit('FinalReveal', raw, { target: this.root, budgetBytes: this.state.budget.total, label: 'applyFinalReveal' });
     var fr = contracts.finalReveal(raw);
     var p = Promise.resolve();
     if (fr.groundTruth) {
@@ -1410,6 +1950,10 @@
    */
   RevealTriptych.prototype.render = function (raw) {
     var self = this;
+    // 传标准 FinalReveal（可带 acquiredView / evidenceSrc 等扩展字段）时顺带做逐字段校验
+    if (raw && (raw.type === 'FinalReveal' || raw.answer_text != null || raw.summary_metrics != null)) {
+      contracts.audit('FinalReveal', raw, { target: self.host, label: 'RevealTriptych.render' });
+    }
     var d = contracts.finalReveal(raw || {});
     var used = d.usedBytes != null ? asNumber(d.usedBytes, 0) : asNumber(raw && raw.usedBytes, 0);
     var total = d.budgetBytes != null ? asNumber(d.budgetBytes, self.opts.totalBytes) : (self.opts.totalBytes || 10240);

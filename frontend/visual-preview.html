@@ -424,27 +424,27 @@
               <tr>
                 <td><b>SessionInit</b></td>
                 <td>三号位 → 一 / 四 / 五号位</td>
-                <td><code>stage.setSessionInit(init)</code>；缩略图字节立即入账，组件绝不读取原图路径</td>
+                <td><code>stage.setSessionInit(init)</code>；缩略图字节立即入账，组件绝不读取原图路径；入口自动做 <code>contracts.validate.sessionInit</code></td>
               </tr>
               <tr>
                 <td><b>VoiceTranscript</b></td>
                 <td>二号位 → 三 / 四 / 一号位</td>
-                <td>不直接消费；提供 <code>.lp-voice</code> 字幕条样式与 <code>VoiceWave</code>，由一号位 voice-controller 驱动</td>
+                <td>不直接消费；提供 <code>.lp-voice</code> 字幕条样式与 <code>VoiceWave</code>，由一号位 voice-controller 驱动；可用 <code>contracts.validate.voiceTranscript</code> 校验</td>
               </tr>
               <tr>
                 <td><b>RegionRequest</b></td>
                 <td>四号位 / 一号位 → 三号位</td>
-                <td>手动框选：<code>onSelect(req)</code> / <code>lp:select</code> 事件；推荐确认：<code>stage.showRecommendation(req)</code></td>
+                <td>手动框选：<code>onSelect(req)</code> / <code>lp:select</code> 事件（严格 snake_case 标准字段）；推荐确认：<code>stage.showRecommendation(req)</code></td>
               </tr>
               <tr>
                 <td><b>RegionPacket</b></td>
                 <td>三号位 → 一 / 四 / 五号位</td>
-                <td><code>stage.applyRegionPacket(pkt)</code>（返回 Promise，扫描落位后 resolve）；<code>cacheHit</code> 走绿色闪框复用</td>
+                <td><code>stage.applyRegionPacket(pkt)</code>（返回 Promise，扫描落位后 resolve）；<code>cache_hit</code> 走绿色闪框复用；入口按当前预算校验账本恒等式</td>
               </tr>
               <tr>
                 <td><b>FinalReveal</b></td>
                 <td>四号位 + 三号位 → 一 / 五号位</td>
-                <td><code>stage.applyFinalReveal(fr)</code>（揭晓原图 + 证据框）；<code>reveal.render(fr)</code>（三图揭晓）</td>
+                <td><code>stage.applyFinalReveal(fr)</code>（揭晓原图 + 证据框）；<code>reveal.render(fr)</code>（三图揭晓）；两处入口均自动校验 FinalReveal</td>
               </tr>
             </tbody>
           </table>
@@ -489,7 +489,7 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
         <div class="lp-panel__head"><div class="lp-panel__title">五号位文件清单</div></div>
         <div class="lp-panel__body lp-stack lp-stack--sm" style="font-size:12.5px">
           <div><code>styles.css</code> · 全站视觉规范（令牌 + 组件 + 动效 + 响应式）</div>
-          <div><code>pixel-canvas.js</code> · PixelCanvas / BudgetBar / RevealTriptych / contracts</div>
+          <div><code>pixel-canvas.js</code> · PixelCanvas / BudgetBar / RevealTriptych / contracts（含 validate 逐字段校验）</div>
           <div><code>voice-wave.js</code> · VoiceWave 五态声波</div>
           <div><code>charts.js</code> · 5 张实验图表 + fromBenchmark 占位</div>
           <div><code>assets/demo/</code> · 10 张电表测试素材（用户提供）</div>
@@ -502,13 +502,14 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
           <div><code>lp:select</code> · 手动框选完成，detail 为 RegionRequest</div>
           <div><code>lp:region</code> · 一片 RegionPacket 扫描落位，detail 为 slice</div>
           <div><code>lp:budget</code> · 预算账本变化，detail 为 { totalBytes, usedBytes, remainingBytes }</div>
+          <div><code>lp:contract</code> · 契约逐字段校验报告，detail 为 { type, ok, errors, warnings, fields }</div>
           <div class="lp-dim">事件均从舞台根节点冒泡，可用 <code>stage.root.addEventListener</code> 或直接在容器上委托。</div>
         </div>
       </div>
       <div class="lp-panel">
         <div class="lp-panel__head"><div class="lp-panel__title">从 Mock 切到真实链路</div></div>
         <div class="lp-panel__body lp-stack lp-stack--sm" style="font-size:12.5px">
-          <div><b>① 锁契约</b>：对照 <code>docs/INTERFACES.md</code> 检查 <code>LastPixel.contracts</code> 字段映射。</div>
+          <div><b>① 锁契约</b>：对照 <code>docs/INTERFACES.md</code> 检查 <code>LastPixel.contracts</code> 字段映射；<code>contracts.validate.*</code> 逐字段校验，<code>node tests/frontend-contracts.test.mjs</code> 一键回归。</div>
           <div><b>② 换数据源</b>：把本页脚本里的 <code>encodeSliceToBudget / makeThumbUnder</code> Mock 段替换为网关推送。</div>
           <div><b>③ 换图表</b>：用 <code>fromBenchmark()</code> + <code>chart.update()</code> 注入二号位评测 JSON。</div>
         </div>
@@ -721,6 +722,7 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
   var stage = new LP.PixelCanvas('#pvStageHost', {
     role: 'active',
     aspect: 1,
+    targetBytes: 2200,      // 手动选区 RegionRequest.max_bytes（按 docs/INTERFACES.md 显式给出）
     onBudget: function () { syncBudget(); },
     onSelect: function (req) { handleManualSelect(req); }
   });
@@ -896,38 +898,38 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
       var thumbBudget = budget <= 1024 ? 560 : Math.min(1300, Math.round(budget * 0.12));
       var thumb = makeThumbUnder(img, thumbBudget);
       var trad = encodeWholeToBudget(img, Math.min(budget, 10240));
+      var thumbMeta = 12;
+      // —— SessionInit：严格按 docs/INTERFACES.md V0.1 的标准结构（snake_case，缩略图字节立即入账）——
+      var initPkt = {
+        type: 'SessionInit',
+        session_id: 'mock-' + scene.id,
+        scene_type: scene.sceneType || 'industrial-panel',
+        control_mode: 'autonomous',
+        budget_bytes: budget,
+        used_bytes: thumb.bytes + thumbMeta,
+        remaining_bytes: budget - thumb.bytes - thumbMeta,
+        aspect_ratio: Number((img.naturalWidth / img.naturalHeight).toFixed(4)),
+        thumbnail: { format: 'jpeg', data_base64: thumb.url, encoded_bytes: thumb.bytes, meta_bytes: thumbMeta },
+        traditional_baseline_10kb: { format: 'jpeg', data_base64: trad.url, encoded_bytes: trad.bytes },
+        // 可选扩展字段（非契约必需）：像素尺寸仅用于手动选区的 px 标注
+        image_width: img.naturalWidth,
+        image_height: img.naturalHeight
+      };
 
       return tradStage.setTraditionalImage(trad.url, { bytes: trad.bytes, aspect: img.naturalWidth / img.naturalHeight }).then(function () {
         $('#pvTradMeta').textContent = trad.fits === false
           ? '整图最低压至 ' + fmtBytes(trad.bytes) + '（' + trad.width + '×' + trad.height + 'px）· 仍超预算'
           : '整图压至 ' + fmtBytes(trad.bytes) + '（' + trad.width + '×' + trad.height + 'px）';
-        return stage.setSessionInit({
-          sessionId: 'mock-' + scene.id,
-          budgetBytes: budget,
-          thumbnail: thumb.url,
-          thumbnailBytes: thumb.bytes,
-          aspectRatio: img.naturalWidth / img.naturalHeight,
-          sceneType: scene.sceneType || 'industrial-panel',
-          mode: 'autonomous',
-          imageWidth: img.naturalWidth,
-          imageHeight: img.naturalHeight
-        });
+        return stage.setSessionInit(initPkt);
       }).then(function () {
         syncBudget();
         log('cyan', 'SessionInit', '会话就绪 · 预算 ' + budget.toLocaleString('en-US') + ' B · 缩略图 ' + fmtBytes(thumb.bytes) + ' 已计入 10KB 账本');
         showPayload({
           type: 'SessionInit',
-          data: {
-            sessionId: 'mock-' + scene.id,
-            budgetBytes: budget,
-            thumbnail: '<dataURL jpeg ' + thumb.width + '×' + thumb.height + ' · ' + fmtBytes(thumb.bytes) + '>',
-            thumbnailBytes: thumb.bytes,
-            aspectRatio: Number((img.naturalWidth / img.naturalHeight).toFixed(3)),
-            sceneType: scene.sceneType || 'industrial-panel',
-            mode: 'autonomous',
-            imageWidth: img.naturalWidth,
-            imageHeight: img.naturalHeight
-          }
+          data: Object.assign({}, initPkt, {
+            thumbnail: { format: 'jpeg', data_base64: '<dataURL jpeg ' + thumb.width + '×' + thumb.height + ' · ' + fmtBytes(thumb.bytes) + '>', encoded_bytes: thumb.bytes, meta_bytes: thumbMeta },
+            traditional_baseline_10kb: { format: 'jpeg', data_base64: '<dataURL jpeg ' + trad.width + '×' + trad.height + ' · ' + fmtBytes(trad.bytes) + '>', encoded_bytes: trad.bytes }
+          })
         });
         if ($('#pvRecToggle').checked && scene.recommendation) {
           stage.showRecommendation({
@@ -963,11 +965,22 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
 
     var chain = (function () {
       setStageVoice('listening', '“' + scene.question + '”');
-      log('mint', 'VoiceTranscript', 'ASR 终态：“' + scene.question + '” · 置信度 0.96（本地语音流量独立记账）');
-      showPayload({
+      var vtPkt = {
         type: 'VoiceTranscript',
-        data: { text: scene.question, isFinal: true, confidence: 0.96, termCorrected: true, audioDurationMs: 2180, userEdited: false }
-      });
+        session_id: 'mock-' + scene.id,
+        is_final: true,
+        text: scene.question,
+        raw_asr_text: scene.question,
+        confidence: 0.96,
+        hotword_corrected: true,
+        audio_duration_ms: 2180,
+        asr_latency_ms: 310,
+        user_edited: false,
+        pointer_hint: null
+      };
+      LP.contracts.audit('VoiceTranscript', vtPkt, { target: stage.root, label: 'demo' });
+      log('mint', 'VoiceTranscript', 'ASR 终态：“' + scene.question + '” · 置信度 0.96（本地语音流量独立记账）');
+      showPayload({ type: 'VoiceTranscript', data: vtPkt });
       return wait(950);
     })().then(function () {
       if (token !== demoToken) return null;
@@ -978,7 +991,19 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
         log('violet', 'RegionRequest', 'Copilot 推荐「' + rec.label + '」· 预计 ' + fmtBytes(rec.estBytes) + ' · 等待人类确认');
         showPayload({
           type: 'RegionRequest',
-          data: { bbox: rec.bbox, targetBytes: rec.estBytes, quality: 'high', reason: '推荐查看 ' + rec.label, round: 1, copilotConfirmed: false, source: 'copilot' }
+          data: {
+            type: 'RegionRequest',
+            session_id: 'mock-' + scene.id,
+            round_index: 1,
+            requester: 'copilot',
+            bbox_norm: rec.bbox,
+            max_bytes: rec.estBytes,
+            quality_hint: null,
+            visual_mode: 'color',
+            reason: '推荐查看 ' + rec.label,
+            copilot_confirmed: false,
+            progress_tts_short: '正在定位推荐区域'
+          }
         });
         return wait(1050).then(function () {
           if (token === demoToken) stage.clearRecommendation();
@@ -1012,26 +1037,24 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
             return null;
           }
           var pkt = {
-            bbox: sl.bbox,
-            image: enc.url,
-            encodedBytes: enc.bytes,
-            metaBytes: sl.meta,
-            usedBytes: used + delta,
-            remainingBytes: remaining - delta,
-            cacheHit: false,
-            round: i + 1,
-            reason: sl.reason,
-            label: sl.label
+            type: 'RegionPacket',
+            session_id: 'mock-' + scene.id,
+            round_index: i + 1,
+            accepted: true,
+            reject_reason: null,
+            cache_hit: false,
+            bbox_norm: sl.bbox,
+            crop: { format: 'jpeg', visual_mode: 'color', data_base64: enc.url, encoded_bytes: enc.bytes, meta_bytes: sl.meta },
+            used_bytes: used + delta,
+            remaining_bytes: remaining - delta
           };
           used += delta;
           log('amber', 'RegionPacket', '#' + (i + 1) + ' ' + sl.label + ' · ' + fmtBytes(enc.bytes) + ' + ' + sl.meta + 'B 元数据 · 已用 ' + fmtBytes(used) + ' · 剩 ' + fmtBytes(total - used));
           showPayload({
             type: 'RegionPacket',
-            data: {
-              bbox: pkt.bbox, image: '<dataURL jpeg ' + enc.width + '×' + enc.height + ' · ' + fmtBytes(enc.bytes) + '>',
-              encodedBytes: pkt.encodedBytes, metaBytes: pkt.metaBytes, usedBytes: pkt.usedBytes, remainingBytes: pkt.remainingBytes,
-              cacheHit: false, round: pkt.round, reason: pkt.reason, label: pkt.label
-            }
+            data: Object.assign({}, pkt, {
+              crop: { format: 'jpeg', visual_mode: 'color', data_base64: '<dataURL jpeg ' + enc.width + '×' + enc.height + ' · ' + fmtBytes(enc.bytes) + '>', encoded_bytes: enc.bytes, meta_bytes: sl.meta }
+            })
           });
           setStageVoice('thinking', '正在读取：' + sl.label + '…');
           return stage.applyRegionPacket(pkt).then(function () { return wait(260); });
@@ -1050,7 +1073,20 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
           setStageVoice('speaking', text);
           showAnswer('预算耗尽 · 诚实拒答', text, '不编造数值 · 可语音申请追加预算');
           log('red', 'FinalReveal', '证据不足 → 诚实拒答（abstained = true）');
-          showPayload({ type: 'FinalReveal', data: { conclusion: null, abstained: true, narration: text, confidence: null, usedBytes: finalUsed, budgetBytes: total } });
+          var frAb = {
+            type: 'FinalReveal',
+            session_id: 'mock-' + scene.id,
+            status: 'abstained',
+            answer_text: text,
+            evidence_bbox_norm: null,
+            confidence: null,
+            abstained: true,
+            speech_output: { spoken_script: text, audio_base64: null, ttfa_ms: 380 },
+            summary_metrics: { total_used_bytes: finalUsed, remaining_bytes: remaining, request_count: fin.slices.length, total_latency_ms: 2600 },
+            ground_truth_image_base64: null
+          };
+          LP.contracts.audit('FinalReveal', frAb, { target: stage.root, budgetBytes: total, label: 'demo-abstained' });
+          showPayload({ type: 'FinalReveal', data: frAb });
           return null;
         }
 
@@ -1058,13 +1094,20 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
         setStageVoice('speaking', '“' + narration + '”');
         showAnswer(scene.conclusion, narration, '置信度 ' + (scene.confidence != null ? scene.confidence.toFixed(2) : '—') + ' · 已用 ' + fmtBytes(finalUsed) + ' / ' + fmtBytes(total) + ' · 剩余 ' + fmtBytes(remaining));
         log('mint', 'FinalReveal', '结论「' + scene.conclusion + '」· 置信度 ' + scene.confidence + ' · 消耗 ' + fmtBytes(finalUsed));
-        showPayload({
+        var frPkt = {
           type: 'FinalReveal',
-          data: {
-            conclusion: scene.conclusion, evidenceBbox: evBbox, confidence: scene.confidence, abstained: false,
-            narration: narration, usedBytes: finalUsed, budgetBytes: total, groundTruth: '<原图仅在终局下发>'
-          }
-        });
+          session_id: 'mock-' + scene.id,
+          status: 'answered',
+          answer_text: scene.conclusion,
+          evidence_bbox_norm: evBbox,
+          confidence: scene.confidence,
+          abstained: false,
+          speech_output: { spoken_script: narration, audio_base64: null, ttfa_ms: 420 },
+          summary_metrics: { total_used_bytes: finalUsed, remaining_bytes: remaining, request_count: fin.slices.length, total_latency_ms: 4120 },
+          ground_truth_image_base64: '<原图仅在终局由三号位下发>'
+        };
+        LP.contracts.audit('FinalReveal', frPkt, { target: stage.root, budgetBytes: total, label: 'demo' });
+        showPayload({ type: 'FinalReveal', data: frPkt });
         return renderReveal();
       });
     }).catch(function (err) {
@@ -1117,20 +1160,35 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
     var evidence = cropFromImage(currentImage, evBbox, 960);
 
     stage.showEvidence(evBbox, scene.evidenceLabel || '关键证据', { confidence: scene.confidence });
-    return reveal.render({
-      conclusion: scene.conclusion,
+    // —— FinalReveal：标准字段（docs/INTERFACES.md）+ 五号位三图揭晓扩展字段 ——
+    var frPkt = {
+      type: 'FinalReveal',
+      session_id: st.session ? st.session.sessionId : '',
+      status: 'answered',
+      answer_text: scene.conclusion,
+      evidence_bbox_norm: evBbox,
       confidence: scene.confidence,
       abstained: false,
-      narration: scene.narration ? buildNarration(scene, used, Math.max(0, total - used)) : '',
-      groundTruth: currentImage.src,
+      speech_output: {
+        spoken_script: scene.narration ? buildNarration(scene, used, Math.max(0, total - used)) : '',
+        audio_base64: null,
+        ttfa_ms: 420
+      },
+      summary_metrics: {
+        total_used_bytes: used,
+        remaining_bytes: Math.max(0, total - used),
+        request_count: st.slices.length,
+        total_latency_ms: 4120
+      },
+      ground_truth_image_base64: currentImage.src,
+      // 扩展字段（非契约必需）：三图揭晓素材与预算档位
       acquiredView: acquired,
       evidenceSrc: evidence,
-      evidenceBbox: evBbox,
       evidenceLabel: scene.evidenceLabel || '关键证据',
-      usedBytes: used,
       budgetBytes: total,
       originalBytes: 0
-    }).then(function () {
+    };
+    return reveal.render(frPkt).then(function () {
       log('mint', 'Reveal', '三图终局揭晓已渲染：Ground Truth / Acquired View / Visual Evidence');
     });
   }
@@ -1143,12 +1201,14 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
     var total = st.budget.total;
     var used = st.budget.used;
     var remaining = total - used;
-    log('cyan', 'RegionRequest', '手动选区 [' + req.bbox.map(function (v) { return v.toFixed(3); }).join(', ') + '] · 第 ' + req.round + ' 轮 · 等待网关');
+    var selBbox = req.bbox_norm || req.bbox;
+    var selRound = req.round_index != null ? req.round_index : (req.round || 1);
+    log('cyan', 'RegionRequest', '手动选区 [' + selBbox.map(function (v) { return v.toFixed(3); }).join(', ') + '] · 第 ' + selRound + ' 轮 · 等待网关');
     showPayload({ type: 'RegionRequest', data: req });
 
     var meta = 48;
     var target = clamp(remaining - meta - 8, 120, 2200);
-    var enc = encodeSliceToBudget(img, req.bbox, target);
+    var enc = encodeSliceToBudget(img, selBbox, target);
 
     busy = true;
     wait(420).then(function () {
@@ -1159,25 +1219,23 @@ chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pr
         return null;
       }
       var pkt = {
-        bbox: req.bbox,
-        image: enc.url,
-        encodedBytes: enc.bytes,
-        metaBytes: meta,
-        usedBytes: used + enc.bytes + meta,
-        remainingBytes: remaining - enc.bytes - meta,
-        cacheHit: false,
-        round: req.round,
-        reason: 'manual',
-        label: '手动选区'
+        type: 'RegionPacket',
+        session_id: st.session ? st.session.sessionId : '',
+        round_index: selRound,
+        accepted: true,
+        reject_reason: null,
+        cache_hit: false,
+        bbox_norm: selBbox,
+        crop: { format: 'jpeg', visual_mode: 'color', data_base64: enc.url, encoded_bytes: enc.bytes, meta_bytes: meta },
+        used_bytes: used + enc.bytes + meta,
+        remaining_bytes: remaining - enc.bytes - meta
       };
-      log('amber', 'RegionPacket', '手动选区回传 ' + fmtBytes(enc.bytes) + ' + ' + meta + 'B 元数据 · 已用 ' + fmtBytes(pkt.usedBytes) + ' · 剩 ' + fmtBytes(pkt.remainingBytes));
+      log('amber', 'RegionPacket', '手动选区回传 ' + fmtBytes(enc.bytes) + ' + ' + meta + 'B 元数据 · 已用 ' + fmtBytes(pkt.used_bytes) + ' · 剩 ' + fmtBytes(pkt.remaining_bytes));
       showPayload({
         type: 'RegionPacket',
-        data: {
-          bbox: pkt.bbox, image: '<dataURL jpeg ' + enc.width + '×' + enc.height + ' · ' + fmtBytes(enc.bytes) + '>',
-          encodedBytes: pkt.encodedBytes, metaBytes: pkt.metaBytes, usedBytes: pkt.usedBytes, remainingBytes: pkt.remainingBytes,
-          cacheHit: false, round: pkt.round, reason: 'manual', label: '手动选区'
-        }
+        data: Object.assign({}, pkt, {
+          crop: { format: 'jpeg', visual_mode: 'color', data_base64: '<dataURL jpeg ' + enc.width + '×' + enc.height + ' · ' + fmtBytes(enc.bytes) + '>', encoded_bytes: enc.bytes, meta_bytes: meta }
+        })
       });
       return stage.applyRegionPacket(pkt).then(function () { stage.clearPending(); });
     }).catch(function (err) {
