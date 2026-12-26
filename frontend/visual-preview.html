@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LastPixel · 五号位视觉联调台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c1117'/%3E%3Crect x='6' y='6' width='8' height='8' rx='2' fill='%23ffb020'/%3E%3Crect x='18' y='6' width='8' height='8' rx='2' fill='%233d4a59'/%3E%3Crect x='6' y='18' width='8' height='8' rx='2' fill='%233d4a59'/%3E%3Crect x='18' y='18' width='8' height='8' rx='2' fill='%233d4a59'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="lp-topbar">
+  <div class="lp-shell lp-topbar__inner">
+    <a class="lp-brand" href="#top" aria-label="LastPixel 首页">
+      <span class="lp-brand__mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span>
+        <span class="lp-brand__name">LastPixel</span>
+        <span class="lp-brand__sub">What Deserves to Be Seen?</span>
+      </span>
+    </a>
+    <nav class="lp-nav" aria-label="页内导航">
+      <a class="lp-nav__link" href="#tokens">设计规范</a>
+      <a class="lp-nav__link" href="#stage">分屏舞台</a>
+      <a class="lp-nav__link" href="#voice">语音声波</a>
+      <a class="lp-nav__link" href="#reveal">三图揭晓</a>
+      <a class="lp-nav__link" href="#charts">实验图表</a>
+      <a class="lp-nav__link" href="#contract">接口位</a>
+    </nav>
+    <span class="lp-badge lp-badge--amber" title="本页仅用于五号位自检与联调，不是产品入口 index.html">5号位 · 视觉联调台</span>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ================= HERO ================= -->
+  <section class="lp-shell pv-hero" aria-label="项目与联调台说明">
+    <div>
+      <div class="lp-kicker">Track 04 · 语音与多模态 / Interaction &amp; Visualization</div>
+      <h1 class="pv-hero__title">如果整个世界只能传输 <em>10KB</em>，<br>什么才值得被看见？</h1>
+      <p class="lp-lead" style="margin-top:16px">
+        LastPixel 五号位视觉联调台：全站视觉规范、高清渐进拼图画布、声波视觉、终局三图揭晓与 5 张实验图表。
+        零依赖、可离线运行；所有跨模块数据都经由 <b>接口位</b> 接入，不改动一号位的 <code>index.html / app.js / voice-controller.js / replay-card.js</code>。
+      </p>
+      <div class="pv-hero__meta">
+        <span class="lp-badge lp-badge--amber">10KB = 10,240 B 硬红线</span>
+        <span class="lp-badge lp-badge--mint">Voice &amp; Multimodal</span>
+        <span class="lp-badge">零依赖 · 离线可用</span>
+        <span class="lp-badge lp-badge--violet">接口占位版 v0.1</span>
+      </div>
+    </div>
+    <aside class="pv-hero__side">
+      <div class="lp-panel__title" style="font-size:13px">五号位 · 代码领地与接口</div>
+      <dl>
+        <dt>OWN</dt><dd>frontend/styles.css · pixel-canvas.js · voice-wave.js · charts.js · assets/</dd>
+        <dt>NOT</dt><dd>不修改 index.html / app.js / voice-controller.js / replay-card.js（一号位）</dd>
+        <dt>IN</dt><dd>SessionInit · RegionPacket · FinalReveal · RegionRequest（手动框选 / 推荐框）</dd>
+        <dt>OUT</dt><dd>lp:select · lp:region · lp:budget 事件，及 onSelect / onBudget / onRegionApplied 回调</dd>
+      </dl>
+    </aside>
+  </section>
+
+  <!-- ================= 设计规范 ================= -->
+  <section class="lp-section lp-shell" id="tokens">
+    <div class="lp-section__head">
+      <div>
+        <div class="lp-kicker">00 / DESIGN SYSTEM</div>
+        <h2 class="lp-h2">Signal Lab 视觉规范：深墨底上的信号琥珀与薄荷绿</h2>
+        <p class="lp-lead">琥珀代表「值得被看见的高价值信息 / 主行动」，薄荷绿代表「语音与预算健康」，紫代表 Copilot 推荐，灰代表传统压缩基线。所有组件统一 <code>lp-</code> 前缀，一号位可直接复用类名。</p>
+      </div>
+      <span class="lp-badge">styles.css · :root 令牌</span>
+    </div>
+
+    <div class="lp-panel" style="margin-bottom:16px">
+      <div class="lp-panel__head">
+        <div class="lp-panel__title">色彩令牌</div>
+        <span class="lp-panel__hint">禁止在业务代码写死色值</span>
+      </div>
+      <div class="lp-panel__body">
+        <div class="pv-swatches">
+          <div class="pv-swatch"><span class="pv-swatch__chip" style="background:#080b0f"></span><div><span class="pv-swatch__name">背景墨黑</span><span class="pv-swatch__hex">--lp-bg #080b0f</span></div></div>
+          <div class="pv-swatch"><span class="pv-swatch__chip" style="background:#111821"></span><div><span class="pv-swatch__name">表面</span><span class="pv-swatch__hex">--lp-surface #111821</span></div></div>
+          <div class="pv-swatch"><span class="pv-swatch__chip" style="background:#ffb020"></span><div><span class="pv-swatch__name">信号琥珀</span><span class="pv-swatch__hex">--lp-amber #ffb020</span></div></div>
+          <div class="pv-swatch"><span class="pv-swatch__chip" style="background:#3ddc97"></span><div><span class="pv-swatch__name">语音薄荷</span><span class="pv-swatch__hex">--lp-mint #3ddc97</span></div></div>
+          <div class="pv-swatch"><span class="pv-swatch__chip" style="background:#4fc3ff"></span><div><span class="pv-swatch__name">手动冷青</span><span class="pv-swatch__hex">--lp-cyan #4fc3ff</span></div></div>
+          <div class="pv-swatch"><span class="pv-swatch__chip" style="background:#a78bfa"></span><div><span class="pv-swatch__name">Copilot 紫</span><span class="pv-swatch__hex">--lp-violet #a78bfa</span></div></div>
+          <div class="pv-swatch"><span class="pv-swatch__chip" style="background:#ff5d5d"></span><div><span class="pv-swatch__name">预警红</span><span class="pv-swatch__hex">--lp-red #ff5d5d</span></div></div>
+          <div class="pv-swatch"><span class="pv-swatch__chip" style="background:#7c8896"></span><div><span class="pv-swatch__name">传统基线灰</span><span class="pv-swatch__hex">--lp-gray #7c8896</span></div></div>
+          <div class="pv-swatch"><span class="pv-swatch__chip" style="background:#e9eef4"></span><div><span class="pv-swatch__name">主文本</span><span class="pv-swatch__hex">--lp-text #e9eef4</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lp-grid lp-grid--2">
+      <div class="lp-panel">
+        <div class="lp-panel__head"><div class="lp-panel__title">字体层级</div><span class="lp-panel__hint">Sans 叙事 · Mono 计量</span></div>
+        <div class="lp-panel__body">
+          <div class="pv-type-row"><span class="pv-h1" style="font-size:30px">10KB 之后</span><small>Display / 800 / -0.04em</small></div>
+          <div class="pv-type-row"><span class="lp-h2" style="font-size:24px">什么才值得被看见</span><small>H2 / 700 / -0.02em</small></div>
+          <div class="pv-type-row"><span class="lp-h3">探索过程与预算状态</span><small>H3 / 700 / 17px</small></div>
+          <div class="pv-type-row"><span class="lp-muted" style="font-size:14px">正文：清晰、克制、不堆术语，先结论后依据。</span><small>Body / 400 / 15px</small></div>
+          <div class="pv-type-row"><span class="lp-mono lp-amber" style="font-size:13px">6.5 KB / 10,240 B · TTFA 0.9s · 0528 kWh</span><small>Mono / tabular-nums</small></div>
+        </div>
+      </div>
+      <div class="lp-panel">
+        <div class="lp-panel__head"><div class="lp-panel__title">基础组件</div><span class="lp-panel__hint">按钮 · 标签 · 分段 · 开关 · 滑块</span></div>
+        <div class="lp-panel__body lp-stack">
+          <div class="lp-row lp-row--wrap">
+            <button class="lp-btn lp-btn--primary" type="button">▶ 一键演示探索</button>
+            <button class="lp-btn" type="button">重置</button>
+            <button class="lp-btn lp-btn--mint" type="button">确认推荐</button>
+            <button class="lp-btn lp-btn--ghost" type="button">跳过</button>
+            <button class="lp-btn lp-btn--danger lp-btn--sm" type="button">Barge-in 打断</button>
+            <button class="lp-btn lp-btn--sm" type="button">sm 尺寸</button>
+            <button class="lp-btn" type="button" disabled>禁用态</button>
+          </div>
+          <div class="lp-chips">
+            <button class="lp-chip is-active" type="button">Autonomous</button>
+            <button class="lp-chip" type="button">Copilot</button>
+            <button class="lp-chip" type="button">Manual</button>
+            <span class="lp-chip lp-chip--mint is-active">10KB</span>
+          </div>
+          <div class="lp-row lp-row--wrap">
+            <div class="lp-segment" role="tablist" aria-label="控制模式示例">
+              <button class="lp-segment__item is-active" type="button">AI 自主</button>
+              <button class="lp-segment__item" type="button">人机协同</button>
+              <button class="lp-segment__item" type="button">人类手动</button>
+            </div>
+            <label class="lp-switch"><input type="checkbox" checked><span class="lp-switch__track"></span><span>语音播报</span></label>
+            <label class="lp-switch lp-switch--mint"><input type="checkbox"><span class="lp-switch__track"></span><span>手动框选</span></label>
+          </div>
+          <div class="lp-row lp-row--wrap">
+            <span class="lp-badge lp-badge--amber"><i class="lp-dot"></i>LASTPIXEL</span>
+            <span class="lp-badge lp-badge--mint">LISTENING</span>
+            <span class="lp-badge lp-badge--violet">AI 推荐</span>
+            <span class="lp-badge lp-badge--red">超预算</span>
+            <span class="lp-badge lp-badge--gray">GROUP A</span>
+            <input class="lp-range" type="range" min="0" max="100" value="60" style="max-width:160px" aria-label="预算滑块示例">
+          </div>
+          <div class="lp-note"><span class="lp-note__tag">接口位</span>样式与数据解耦：一号位只负责把 <b>SessionInit / RegionPacket / FinalReveal</b> 喂给组件，视觉状态全部由本包驱动。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 分屏舞台 ================= -->
+  <section class="lp-section lp-shell" id="stage">
+    <div class="lp-section__head">
+      <div>
+        <div class="lp-kicker">01 / PIXEL CANVAS</div>
+        <h2 class="lp-h2">分屏舞台：传统 10KB 糊图 vs 主动视觉渐进拼图</h2>
+        <p class="lp-lead">左侧是 Group A 把整图一次性压进 ≤10,240 B 的基线；右侧从极低清缩略图出发，每回传一片 RegionPacket 就带雷达扫描原地锐化，预算水条按 1 字节账本实时扣减。</p>
+      </div>
+      <span class="lp-badge lp-badge--mint"><i class="lp-dot"></i>Mock 数据 · 仅预览用</span>
+    </div>
+
+    <div class="pv-scenes" id="pvScenes" aria-label="演示场景"></div>
+
+    <div class="pv-workbench">
+      <div>
+        <div class="pv-toolbar">
+          <div class="pv-toolbar__group">
+            <button class="lp-btn lp-btn--primary" id="pvRunBtn" type="button">▶ 一键演示探索</button>
+            <button class="lp-btn" id="pvResetBtn" type="button">重置</button>
+          </div>
+          <span class="pv-toolbar__sep" aria-hidden="true"></span>
+          <div class="pv-toolbar__group">
+            <span class="pv-toolbar__label">Copilot</span>
+            <label class="lp-switch"><input type="checkbox" id="pvRecToggle" checked><span class="lp-switch__track"></span><span>推荐虚线框</span></label>
+            <label class="lp-switch lp-switch--mint"><input type="checkbox" id="pvSelectToggle"><span class="lp-switch__track"></span><span>手动框选</span></label>
+          </div>
+          <span class="pv-toolbar__sep" aria-hidden="true"></span>
+          <div class="pv-toolbar__group">
+            <span class="pv-toolbar__label">预算档位</span>
+            <div class="lp-chips" id="pvBudgetChips">
+              <button class="lp-chip" type="button" data-budget="1024">1KB</button>
+              <button class="lp-chip" type="button" data-budget="5120">5KB</button>
+              <button class="lp-chip is-active" type="button" data-budget="10240">10KB</button>
+              <button class="lp-chip" type="button" data-budget="20480">20KB</button>
+              <button class="lp-chip" type="button" data-budget="51200">50KB</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pv-stage-wrap">
+          <div class="lp-split-wrap">
+            <div class="lp-split">
+              <div class="lp-split__col lp-split__col--trad">
+                <div class="lp-split__cap"><b>传统压缩 · Group A</b><span class="lp-mono" id="pvTradMeta">整图一次性压至 ≤ 10,240 B</span></div>
+                <div id="pvTradHost"></div>
+              </div>
+              <div class="lp-split__col lp-split__col--active">
+                <div class="lp-split__cap"><b>LastPixel · 主动视觉</b><span class="lp-mono" id="pvActiveMeta">缩略图起步 · 局部高清回传</span></div>
+                <div id="pvStageHost"></div>
+              </div>
+            </div>
+            <div class="lp-split__vs" aria-hidden="true">VS</div>
+          </div>
+
+          <div class="pv-budget-row"><div id="pvBudgetHost"></div></div>
+
+          <div class="lp-voice" id="pvStageVoice" data-state="idle" style="margin-top:12px">
+            <div class="lp-voice__mic" aria-hidden="true"><span class="lp-voice__micdot"></span></div>
+            <div class="lp-voice__wave" id="pvStageVoiceWave"></div>
+            <div class="lp-voice__meta">
+              <span class="lp-voice__state" id="pvStageVoiceState">IDLE · 等待提问</span>
+              <p class="lp-voice__text" id="pvStageVoiceText">点击「一键演示探索」，或打开「手动框选」在右侧舞台拖拽选区</p>
+            </div>
+            <div class="lp-voice__actions"><span class="lp-badge lp-badge--mint">本地语音流量独立记账</span></div>
+          </div>
+
+          <div id="pvAnswerHost" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <aside class="pv-side">
+        <div class="lp-panel">
+          <div class="lp-panel__head"><div class="lp-panel__title">接口载荷预览</div><span class="lp-panel__hint">最近一次事件</span></div>
+          <div class="lp-panel__body"><pre class="lp-code lp-code--wrap" id="pvPayload">// 选择场景或点击「一键演示探索」后显示契约载荷</pre></div>
+        </div>
+        <div class="lp-panel">
+          <div class="lp-panel__head"><div class="lp-panel__title">事件日志</div><span class="lp-panel__hint" id="pvLogCount">0 条</span></div>
+          <div class="lp-panel__body"><div class="lp-log" id="pvLog" aria-live="polite"></div></div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="lp-panel" style="margin-top:16px">
+      <div class="lp-panel__head">
+        <div class="lp-panel__title">素材库 · 10 张电表测试图</div>
+        <span class="lp-panel__hint">点击任意一张载入舞台做自由预览（正式场景由二号位 datasets 维护）</span>
+      </div>
+      <div class="lp-panel__body">
+        <div class="pv-gallery" id="pvGallery"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 语音声波 ================= -->
+  <section class="lp-section lp-shell" id="voice">
+    <div class="lp-section__head">
+      <div>
+        <div class="lp-kicker">02 / VOICE WAVE</div>
+        <h2 class="lp-h2">声波视觉：聆听 / 思考 / 播报三态同步</h2>
+        <p class="lp-lead">三张卡片同时演示三种语音状态的波形语言：薄荷绿聆听、琥珀色行进脉冲思考、随音节起伏的播报波形；下方字幕条展示小号声波与五态切换。</p>
+      </div>
+      <span class="lp-badge lp-badge--mint">voice-wave.js</span>
+    </div>
+
+    <div class="pv-voice-grid">
+      <div class="pv-voice-card" data-voice-card="listening">
+        <div class="pv-voice-card__head"><span class="pv-voice-card__name">聆听中 · Listening</span><span class="lp-badge lp-badge--mint"><i class="lp-dot"></i>REC</span></div>
+        <div id="pvWaveListen"></div>
+        <p class="pv-voice-card__desc">用户按住说话或 VAD 检测到人声。条形由外部 AnalyserNode 电平驱动，起音快、释音慢，像真实声波。</p>
+      </div>
+      <div class="pv-voice-card" data-voice-card="thinking">
+        <div class="pv-voice-card__head"><span class="pv-voice-card__name">思考探索中 · Thinking</span><span class="lp-badge lp-badge--amber"><i class="lp-dot"></i>ROI</span></div>
+        <div id="pvWaveThink"></div>
+        <p class="pv-voice-card__desc">ASR 完成、AI 正在定位与读图。琥珀色行进脉冲沿波形扫描，对应「正在定位目标区域…」的轻量提示。</p>
+      </div>
+      <div class="pv-voice-card" data-voice-card="speaking">
+        <div class="pv-voice-card__head"><span class="pv-voice-card__name">语音播报中 · Speaking</span><span class="lp-badge lp-badge--amber"><i class="lp-dot"></i>TTS</span></div>
+        <div id="pvWaveSpeak"></div>
+        <p class="pv-voice-card__desc">TTS 正在播报结论。波形随音节包络起伏；用户再次按下麦克风即 Barge-in 打断，红色爆闪后回落 idle。</p>
+      </div>
+    </div>
+
+    <div class="pv-controls-row" style="margin-top:16px">
+      <div class="pv-toolbar__group">
+        <span class="pv-toolbar__label">字幕条状态</span>
+        <div class="lp-chips" id="pvVoiceStates">
+          <button class="lp-chip" type="button" data-state="idle">idle 空闲</button>
+          <button class="lp-chip is-active" type="button" data-state="listening">listening 聆听</button>
+          <button class="lp-chip" type="button" data-state="thinking">thinking 思考</button>
+          <button class="lp-chip" type="button" data-state="speaking">speaking 播报</button>
+          <button class="lp-chip" type="button" data-state="waiting">waiting 等待回复</button>
+        </div>
+      </div>
+      <div class="pv-slider-box">
+        <span>模拟音量</span>
+        <input class="lp-range" id="pvLevel" type="range" min="0" max="100" value="55" aria-label="模拟音量">
+        <span class="lp-mono" id="pvLevelVal">0.55</span>
+      </div>
+      <button class="lp-btn lp-btn--danger" id="pvPulseBtn" type="button">Barge-in 打断</button>
+    </div>
+
+    <div class="lp-voice" id="pvVoiceDemo" data-state="listening">
+      <div class="lp-voice__mic" aria-hidden="true"><span class="lp-voice__micdot"></span></div>
+      <div class="lp-voice__wave" id="pvVoiceMini"></div>
+      <div class="lp-voice__meta">
+        <span class="lp-voice__state" id="pvVoiceStateLabel">LISTENING · 聆听中</span>
+        <p class="lp-voice__text" id="pvVoiceText">“这块电表的当前读数是多少？”</p>
+      </div>
+      <div class="lp-voice__actions">
+        <button class="lp-btn lp-btn--ghost lp-btn--sm" id="pvReplayBtn" type="button">↻ 重播</button>
+      </div>
+    </div>
+
+    <div class="lp-note lp-note--mint" style="margin-top:12px">
+      <span class="lp-note__tag">接口位</span>
+      本组件不接触麦克风、不做 VAD、不播放音频 —— 这些属于一号位 <b>voice-controller.js</b>。它只需在状态切换时调用
+      <b>wave.setState('listening' | 'thinking' | 'speaking' | 'waiting' | 'idle')</b>，每帧把 AnalyserNode 的 RMS 归一化值喂给
+      <b>wave.setLevel(0..1)</b>，用户打断时调用 <b>wave.pulse()</b>；字幕条外框可直接复用 <code>.lp-voice</code> 样式。
+    </div>
+  </section>
+
+  <!-- ================= 三图揭晓 ================= -->
+  <section class="lp-section lp-shell" id="reveal">
+    <div class="lp-section__head">
+      <div>
+        <div class="lp-kicker">03 / FINAL REVEAL</div>
+        <h2 class="lp-h2">终局三图揭晓：真实世界 / AI 看到的世界 / 关键证据</h2>
+        <p class="lp-lead">消费 FinalReveal 契约（原图仅此阶段下发）：Ground Truth、由缩略图与切片拼合出的 Acquired View、以及从原图裁剪的 Visual Evidence。</p>
+      </div>
+      <div class="lp-row lp-row--wrap">
+        <button class="lp-btn lp-btn--primary" id="pvRevealBtn" type="button">生成终局三图揭晓</button>
+        <button class="lp-btn" id="pvStageTruthBtn" type="button">在原舞台揭晓原图</button>
+        <button class="lp-btn lp-btn--ghost" id="pvRevealResetBtn" type="button">清空</button>
+      </div>
+    </div>
+    <div id="pvRevealHost">
+      <div class="pv-empty">完成一次探索后，点击「生成终局三图揭晓」，将同步展示 Ground Truth / Acquired View / Visual Evidence。</div>
+    </div>
+  </section>
+
+  <!-- ================= 实验图表 ================= -->
+  <section class="lp-section lp-shell" id="charts">
+    <div class="lp-section__head">
+      <div>
+        <div class="lp-kicker">04 / BENCHMARK CHARTS</div>
+        <h2 class="lp-h2">5 张实验曲线：把「10KB 的胜利」画出来</h2>
+        <p class="lp-lead">覆盖立项书 5.3 的全部重点图表：预算–准确率曲线、平均消耗与完成时间、人类干预与字节节省、发送端算力与传输效率、语音端到端耗时拆解（RQ6）。</p>
+      </div>
+      <span class="lp-badge lp-badge--amber">示例数据 · 非真实实验结果</span>
+    </div>
+
+    <div class="lp-charts">
+      <article class="lp-chart-card">
+        <div class="lp-chart-card__head">
+          <div>
+            <h3 class="lp-chart-card__title"><span>FIG 01</span>通信预算 – 任务准确率曲线</h3>
+            <p class="lp-chart-card__sub">Group A / B / C / D 在 1–50KB 档位下的任务准确率，虚线标注 10KB 演示档位。</p>
+          </div>
+          <span class="lp-badge">RQ1–RQ3</span>
+        </div>
+        <div class="lp-chart-card__plot" id="pvChart1"></div>
+        <div class="lp-chart-card__foot"><span>示例数据 · 悬停查看各点数值</span><span>LastPixelCharts.mount(host, 'accuracyBudget')</span></div>
+      </article>
+
+      <article class="lp-chart-card">
+        <div class="lp-chart-card__head">
+          <div>
+            <h3 class="lp-chart-card__title"><span>FIG 02</span>平均通信消耗 vs 任务完成时间</h3>
+            <p class="lp-chart-card__sub">左轴为平均通信消耗（KB），右轴为平均完成耗时（s），同一组对比两种代价。</p>
+          </div>
+          <span class="lp-badge">EFFICIENCY</span>
+        </div>
+        <div class="lp-chart-card__plot" id="pvChart2"></div>
+        <div class="lp-chart-card__foot"><span>示例数据 · 悬停查看柱体数值</span><span>LastPixelCharts.mount(host, 'costTime')</span></div>
+      </article>
+
+      <article class="lp-chart-card">
+        <div class="lp-chart-card__head">
+          <div>
+            <h3 class="lp-chart-card__title"><span>FIG 03</span>人类干预与通信字节节省</h3>
+            <p class="lp-chart-card__sub">点击干预 vs 语音干预：干预次数越多节省越多，但边际收益递减；语音指代更省力。</p>
+          </div>
+          <span class="lp-badge lp-badge--violet">COPILOT</span>
+        </div>
+        <div class="lp-chart-card__plot" id="pvChart3"></div>
+        <div class="lp-chart-card__foot"><span>示例数据 · 悬停查看各点数值</span><span>LastPixelCharts.mount(host, 'intervention')</span></div>
+      </article>
+
+      <article class="lp-chart-card">
+        <div class="lp-chart-card__head">
+          <div>
+            <h3 class="lp-chart-card__title"><span>FIG 04</span>发送端算力与传输效率</h3>
+            <p class="lp-chart-card__sub">第二阶段非对称双端：发送端增加少量边缘计算后，平均传输字节下降、端到端耗时略升。</p>
+          </div>
+          <span class="lp-badge lp-badge--mint">PHASE 2</span>
+        </div>
+        <div class="lp-chart-card__plot" id="pvChart4"></div>
+        <div class="lp-chart-card__foot"><span>示例数据 · 悬停查看柱体与折线数值</span><span>LastPixelCharts.mount(host, 'senderEdge')</span></div>
+      </article>
+
+      <article class="lp-chart-card lp-chart-card--wide">
+        <div class="lp-chart-card__head">
+          <div>
+            <h3 class="lp-chart-card__title"><span>FIG 05</span>语音端到端耗时拆解：D-Text 文本协同 vs D-Voice 语音协同</h3>
+            <p class="lp-chart-card__sub">堆叠段为「输入 → 视觉探索 → 输出」耗时构成，柱顶为任务总耗时，横轴下方为免手完成率（RQ6）。</p>
+          </div>
+          <span class="lp-badge lp-badge--mint">RQ6 · VOICE</span>
+        </div>
+        <div class="lp-chart-card__plot" id="pvChart5"></div>
+        <div class="lp-chart-card__foot"><span>示例数据 · 悬停查看各段耗时</span><span>LastPixelCharts.mount(host, 'voiceLatency')</span></div>
+      </article>
+    </div>
+
+    <div class="lp-note" style="margin-top:14px">
+      <span class="lp-note__tag">接口位</span>
+      以上均为<b>示例数据</b>，不代表真实实验结果。二号位评测 JSON 产出后，按
+      <code>LastPixelCharts.fromBenchmark(benchmarkJson)</code> 做一次字段映射，再对每个图表实例调用 <b>chart.update(data[type])</b> 即可切换为真实曲线；
+      映射占位见 <code>charts.js</code> 底部的 <code>fromBenchmark</code>。
+    </div>
+  </section>
+
+  <!-- ================= 接口位 ================= -->
+  <section class="lp-section lp-shell" id="contract">
+    <div class="lp-section__head">
+      <div>
+        <div class="lp-kicker">05 / INTERFACE SLOTS</div>
+        <h2 class="lp-h2">接口位：五大契约怎么接到五号位组件</h2>
+        <p class="lp-lead">契约字段以三号位 <code>docs/INTERFACES.md</code> 为准；本包把所有字段读取集中在 <code>pixel-canvas.js</code> 的 <code>LastPixel.contracts</code> 适配层，命名有出入时只改这一处。</p>
+      </div>
+      <span class="lp-badge lp-badge--violet">零改动接入一号位</span>
+    </div>
+
+    <div class="lp-grid lp-grid--2" style="align-items:start">
+      <div class="lp-panel">
+        <div class="lp-panel__head"><div class="lp-panel__title">契约 → 组件消费入口</div><span class="lp-panel__hint">docs/INTERFACES.md</span></div>
+        <div class="lp-panel__body lp-panel__body--flush" style="overflow-x:auto">
+          <table class="lp-table">
+            <thead><tr><th>契约</th><th>生产方 → 消费方</th><th>五号位入口</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><b>SessionInit</b></td>
+                <td>三号位 → 一 / 四 / 五号位</td>
+                <td><code>stage.setSessionInit(init)</code>；缩略图字节立即入账，组件绝不读取原图路径；入口自动做 <code>contracts.validate.sessionInit</code></td>
+              </tr>
+              <tr>
+                <td><b>VoiceTranscript</b></td>
+                <td>二号位 → 三 / 四 / 一号位</td>
+                <td>不直接消费；提供 <code>.lp-voice</code> 字幕条样式与 <code>VoiceWave</code>，由一号位 voice-controller 驱动；可用 <code>contracts.validate.voiceTranscript</code> 校验</td>
+              </tr>
+              <tr>
+                <td><b>RegionRequest</b></td>
+                <td>四号位 / 一号位 → 三号位</td>
+                <td>手动框选：<code>onSelect(req)</code> / <code>lp:select</code> 事件（严格 snake_case 标准字段）；推荐确认：<code>stage.showRecommendation(req)</code></td>
+              </tr>
+              <tr>
+                <td><b>RegionPacket</b></td>
+                <td>三号位 → 一 / 四 / 五号位</td>
+                <td><code>stage.applyRegionPacket(pkt)</code>（返回 Promise，扫描落位后 resolve）；<code>cache_hit</code> 走绿色闪框复用；入口按当前预算校验账本恒等式</td>
+              </tr>
+              <tr>
+                <td><b>FinalReveal</b></td>
+                <td>四号位 + 三号位 → 一 / 五号位</td>
+                <td><code>stage.applyFinalReveal(fr)</code>（揭晓原图 + 证据框）；<code>reveal.render(fr)</code>（三图揭晓）；两处入口均自动校验 FinalReveal</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="lp-panel">
+        <div class="lp-panel__head"><div class="lp-panel__title">一号位接入示例</div><span class="lp-panel__hint">app.js 伪代码</span></div>
+        <div class="lp-panel__body">
+<pre class="lp-code lp-code--wrap">// 1) 引入：styles.css + pixel-canvas.js + voice-wave.js + charts.js
+// 2) 挂载（容器尺寸由 CSS 决定，组件自适应 DPR 与宽高比）
+const stage  = new LastPixel.PixelCanvas('#stage-active', {
+  role: 'active',
+  onBudget: (b) => bar.update({ totalBytes: b.totalBytes, usedBytes: b.usedBytes })
+});
+const trad   = new LastPixel.PixelCanvas('#stage-trad', { role: 'traditional' });
+const bar    = new LastPixel.BudgetBar('#budget', { totalBytes: 10240 });
+const reveal = new LastPixel.RevealTriptych('#reveal');
+const wave   = LastPixel.VoiceWave.mount('#wave', { variant: 'hero' });
+
+// 3) 只做转发：把三号位 WS 事件喂给组件（接口位）
+ws.onmessage = async (e) => {
+  const { type, data } = JSON.parse(e.data);
+  if (type === 'SessionInit')  await stage.setSessionInit(data);
+  if (type === 'RegionPacket') await stage.applyRegionPacket(data);
+  if (type === 'FinalReveal')  await stage.applyFinalReveal(data);
+  if (type === 'VoiceTranscript') wave.setState(data.isFinal ? 'thinking' : 'listening');
+};
+
+// 4) 手动框选 / Copilot 接管：组件产出 RegionRequest，发给三号位网关
+stage.opts.onSelect = (req) => ws.send(JSON.stringify({ type: 'RegionRequest', data: req }));
+
+// 5) 评测图表：二号位 JSON → 五类图表
+const charts = LastPixelCharts.fromBenchmark(benchmarkJson);
+chartInstances.accuracyBudget.update(charts.accuracyBudget); // 其余同理</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="lp-grid lp-grid--3" style="margin-top:16px">
+      <div class="lp-panel">
+        <div class="lp-panel__head"><div class="lp-panel__title">五号位文件清单</div></div>
+        <div class="lp-panel__body lp-stack lp-stack--sm" style="font-size:12.5px">
+          <div><code>styles.css</code> · 全站视觉规范（令牌 + 组件 + 动效 + 响应式）</div>
+          <div><code>pixel-canvas.js</code> · PixelCanvas / BudgetBar / RevealTriptych / contracts（含 validate 逐字段校验）</div>
+          <div><code>voice-wave.js</code> · VoiceWave 五态声波</div>
+          <div><code>charts.js</code> · 5 张实验图表 + fromBenchmark 占位</div>
+          <div><code>assets/demo/</code> · 10 张电表测试素材（用户提供）</div>
+          <div><code>visual-preview.html</code> · 本联调台（不是产品入口 index.html）</div>
+        </div>
+      </div>
+      <div class="lp-panel">
+        <div class="lp-panel__head"><div class="lp-panel__title">DOM 事件（可选监听）</div></div>
+        <div class="lp-panel__body lp-stack lp-stack--sm" style="font-size:12.5px">
+          <div><code>lp:select</code> · 手动框选完成，detail 为 RegionRequest</div>
+          <div><code>lp:region</code> · 一片 RegionPacket 扫描落位，detail 为 slice</div>
+          <div><code>lp:budget</code> · 预算账本变化，detail 为 { totalBytes, usedBytes, remainingBytes }</div>
+          <div><code>lp:contract</code> · 契约逐字段校验报告，detail 为 { type, ok, errors, warnings, fields }</div>
+          <div class="lp-dim">事件均从舞台根节点冒泡，可用 <code>stage.root.addEventListener</code> 或直接在容器上委托。</div>
+        </div>
+      </div>
+      <div class="lp-panel">
+        <div class="lp-panel__head"><div class="lp-panel__title">从 Mock 切到真实链路</div></div>
+        <div class="lp-panel__body lp-stack lp-stack--sm" style="font-size:12.5px">
+          <div><b>① 锁契约</b>：对照 <code>docs/INTERFACES.md</code> 检查 <code>LastPixel.contracts</code> 字段映射；<code>contracts.validate.*</code> 逐字段校验，<code>node tests/frontend-contracts.test.mjs</code> 一键回归。</div>
+          <div><b>② 换数据源</b>：把本页脚本里的 <code>encodeSliceToBudget / makeThumbUnder</code> Mock 段替换为网关推送。</div>
+          <div><b>③ 换图表</b>：用 <code>fromBenchmark()</code> + <code>chart.update()</code> 注入二号位评测 JSON。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="lp-shell pv-footer">
+  <span>LastPixel · 如果整个世界只能传输 10KB —— What Deserves to Be Seen?</span>
+  <span>五号位视觉联调台 · Signal Lab 视觉规范 v0.1 · 12.26 契约锁死日</span>
+</footer>
+
+<script src="pixel-canvas.js"></script>
+<script src="voice-wave.js"></script>
+<script src="charts.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var LP = window.LastPixel;
+  var Charts = window.LastPixelCharts;
+  var fmtBytes = LP.fmtBytes;
+  var loadImage = LP.loadImage;
+
+  /* ---------------- 小工具 ---------------- */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function escJson(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function highlightJson(json) {
+    return escJson(json)
+      .replace(/"([^"]+)"(\s*):/g, '<span class="k">"$1"</span>$2:')
+      .replace(/(:\s*)"([^"]*)"/g, '$1<span class="s">"$2"</span>')
+      .replace(/(:\s*)(-?\d+(?:\.\d+)?)/g, '$1<span class="n">$2</span>')
+      .replace(/(:\s*)(true|false|null)/g, '$1<span class="b">$2</span>');
+  }
+
+  /* ---------------- Mock 编码（仅预览用；真实链路走三号位网关） ---------------- */
+  function makeCanvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function dataUrlBytes(url) {
+    var i = url.indexOf(',');
+    if (i < 0) return 0;
+    var b64 = url.slice(i + 1);
+    var pad = b64.slice(-2) === '==' ? 2 : (b64.slice(-1) === '=' ? 1 : 0);
+    return Math.floor(b64.length * 3 / 4) - pad;
+  }
+  function drawScaled(src, w, h) {
+    var c = makeCanvas(w, h);
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, w, h);
+    return c;
+  }
+  /** 生成极低清缩略图：在字节上限内取最大宽度与最高质量 */
+  function makeThumbUnder(img, maxBytes) {
+    var widths = [72, 64, 56, 48, 40];
+    var qs = [0.62, 0.52, 0.42, 0.34, 0.26, 0.2];
+    for (var wi = 0; wi < widths.length; wi++) {
+      var w = widths[wi];
+      var h = Math.max(1, Math.round(w * img.naturalHeight / img.naturalWidth));
+      var c = drawScaled(img, w, h);
+      for (var qi = 0; qi < qs.length; qi++) {
+        var url = c.toDataURL('image/jpeg', qs[qi]);
+        var bytes = dataUrlBytes(url);
+        if (bytes <= maxBytes) return { url: url, bytes: bytes, width: w, height: h };
+      }
+    }
+    var c2 = drawScaled(img, 32, Math.max(1, Math.round(32 * img.naturalHeight / img.naturalWidth)));
+    var u2 = c2.toDataURL('image/jpeg', 0.2);
+    return { url: u2, bytes: dataUrlBytes(u2), width: 32, height: 32 };
+  }
+  /** Group A 基线：整图一次性压至 ≤ maxBytes（对应 sender 的二分压图） */
+  function encodeWholeToBudget(img, maxBytes) {
+    var iw = img.naturalWidth, ih = img.naturalHeight;
+    var qs = [0.52, 0.42, 0.34, 0.27, 0.2, 0.15, 0.11];
+    var smallest = null;
+    for (var w = Math.min(iw, 360); w >= 48; w = Math.round(w * 0.86)) {
+      var h = Math.max(1, Math.round(w * ih / iw));
+      var c = drawScaled(img, w, h);
+      for (var qi = 0; qi < qs.length; qi++) {
+        var url = c.toDataURL('image/jpeg', qs[qi]);
+        var bytes = dataUrlBytes(url);
+        if (!smallest || bytes < smallest.bytes) smallest = { url: url, bytes: bytes, width: w, height: h, q: qs[qi] };
+        if (bytes <= maxBytes) return { url: url, bytes: bytes, width: w, height: h, q: qs[qi], fits: true };
+      }
+    }
+    if (!smallest) {
+      var c2 = drawScaled(img, 48, Math.max(1, Math.round(48 * ih / iw)));
+      var u2 = c2.toDataURL('image/jpeg', 0.1);
+      smallest = { url: u2, bytes: dataUrlBytes(u2), width: 48, height: Math.round(48 * ih / iw), q: 0.1 };
+    }
+    smallest.fits = false;
+    return smallest;
+  }
+  /** 按目标字节编码局部切片：宽度从大到小 × 质量从高到低，取第一个满足上限的组合 */
+  function encodeSliceToBudget(img, bbox, targetBytes) {
+    var iw = img.naturalWidth, ih = img.naturalHeight;
+    var sx = Math.round(bbox[0] * iw), sy = Math.round(bbox[1] * ih);
+    var sw = Math.max(1, Math.round((bbox[2] - bbox[0]) * iw));
+    var sh = Math.max(1, Math.round((bbox[3] - bbox[1]) * ih));
+    var src = makeCanvas(sw, sh);
+    src.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+    var widths = [Math.min(sw, 560), 460, 380, 300, 240, 190, 150, 110, 80, 56, 40];
+    var qs = [0.8, 0.66, 0.52, 0.4, 0.3, 0.22, 0.15];
+    var smallest = null;
+    for (var wi = 0; wi < widths.length; wi++) {
+      var w = widths[wi];
+      if (w < 24) continue;
+      var h = Math.max(1, Math.round(w * sh / sw));
+      var c = drawScaled(src, w, h);
+      for (var qi = 0; qi < qs.length; qi++) {
+        var url = c.toDataURL('image/jpeg', qs[qi]);
+        var bytes = dataUrlBytes(url);
+        if (!smallest || bytes < smallest.bytes) smallest = { url: url, bytes: bytes, width: w, height: h, q: qs[qi] };
+        if (bytes <= targetBytes) return { url: url, bytes: bytes, width: w, height: h, q: qs[qi], fits: true };
+      }
+    }
+    if (!smallest) {
+      var c2 = drawScaled(src, 24, Math.max(1, Math.round(24 * sh / sw)));
+      var u2 = c2.toDataURL('image/jpeg', 0.15);
+      smallest = { url: u2, bytes: dataUrlBytes(u2), width: 24, height: 24, q: 0.15 };
+    }
+    smallest.fits = false;
+    return smallest;
+  }
+
+  /* ---------------- 演示场景（素材来自用户提供的 10 张电表图） ---------------- */
+  var SCENES = [
+    {
+      id: 'meter-single',
+      name: '单相电能表 · 读数',
+      image: 'assets/demo/02-single-phase-meter.jpg',
+      sceneType: 'industrial-panel',
+      question: '这块电表的当前读数是多少？',
+      conclusion: '0528 kWh · 用电量 528 度',
+      confidence: 0.93,
+      narration: '电表当前读数为 0528 千瓦时，即用电量 528 度。本次探索共消耗 {used} 视觉流量，剩余预算 {remaining}。',
+      evidenceLabel: '读数与单位',
+      evidenceBbox: [0.25, 0.41, 0.585, 0.575],
+      recommendation: { bbox: [0.185, 0.36, 0.60, 0.60], estBytes: 1700, label: 'LCD 显示区' },
+      slices: [
+        { label: '表体定位', bbox: [0.15, 0.07, 0.86, 0.97], baseBytes: 2650, meta: 64, reason: '缩略图定位到单相电能表主体' },
+        { label: 'LCD 显示区', bbox: [0.185, 0.36, 0.60, 0.60], baseBytes: 1650, meta: 48, reason: '锁定液晶显示面板，排除外壳与端子干扰' },
+        { label: '读数与单位', bbox: [0.25, 0.41, 0.585, 0.575], baseBytes: 940, meta: 32, reason: '放大数字与 kWh 单位，交叉校验 OCR' }
+      ]
+    },
+    {
+      id: 'meter-electronic',
+      name: '电子四能表 · 电能号',
+      image: 'assets/demo/03-electronic-meter.jpg',
+      sceneType: 'industrial-panel',
+      question: '这块电子四能表的电能号是多少？',
+      conclusion: '电能号 28.8 · 占比 25%',
+      confidence: 0.9,
+      narration: '电子四能表的电能号为 28.8，右侧占比 25%。本次探索共消耗 {used} 视觉流量，剩余预算 {remaining}。',
+      evidenceLabel: '电能号读数',
+      evidenceBbox: [0.30, 0.345, 0.665, 0.415],
+      recommendation: { bbox: [0.285, 0.255, 0.69, 0.495], estBytes: 1650, label: 'LCD 显示区' },
+      slices: [
+        { label: '表体定位', bbox: [0.20, 0.10, 0.84, 0.82], baseBytes: 2700, meta: 64, reason: '定位灰色电子四能表主体' },
+        { label: 'LCD 显示区', bbox: [0.285, 0.255, 0.69, 0.495], baseBytes: 1600, meta: 48, reason: '锁定三行参数显示区' },
+        { label: '电能号读数', bbox: [0.30, 0.345, 0.665, 0.415], baseBytes: 900, meta: 32, reason: '确认第二行「电能号 28.8」' }
+      ]
+    },
+    {
+      id: 'meter-outdoor',
+      name: '户外三表箱 · 第三块表',
+      image: 'assets/demo/06-outdoor-three-meters.jpg',
+      sceneType: 'industrial-panel',
+      question: '从左往右数，第三块电表的显示屏在哪里？',
+      conclusion: '第三块表位于表箱右侧 · 显示屏已定位',
+      confidence: 0.88,
+      narration: '第三块电表位于表箱右侧，其显示屏区域已定位并放大核验。本次探索共消耗 {used} 视觉流量，剩余预算 {remaining}。',
+      evidenceLabel: '第三块表显示屏',
+      evidenceBbox: [0.605, 0.345, 0.715, 0.445],
+      recommendation: { bbox: [0.585, 0.30, 0.735, 0.57], estBytes: 1700, label: '右侧第三块表' },
+      slices: [
+        { label: '表箱整体', bbox: [0.24, 0.20, 0.84, 0.86], baseBytes: 2750, meta: 64, reason: '在表箱中识别三块并排电表' },
+        { label: '右侧第三块表', bbox: [0.585, 0.30, 0.735, 0.57], baseBytes: 1650, meta: 48, reason: '按从左往右顺序锁定第三块表' },
+        { label: '第三块表显示屏', bbox: [0.605, 0.345, 0.715, 0.445], baseBytes: 950, meta: 32, reason: '放大显示屏，确认读数与表号' }
+      ]
+    }
+  ];
+
+  var GALLERY = [
+    ['assets/demo/01-roller-counter.jpg', '01 滚轮计数器'],
+    ['assets/demo/02-single-phase-meter.jpg', '02 单相电能表'],
+    ['assets/demo/03-electronic-meter.jpg', '03 电子四能表'],
+    ['assets/demo/04-vintage-dial-meter.jpg', '04 老式转盘表'],
+    ['assets/demo/05-wall-multimeter.jpg', '05 壁挂多参表'],
+    ['assets/demo/06-outdoor-three-meters.jpg', '06 户外三表箱'],
+    ['assets/demo/07-ic-card-meter.jpg', '07 IC卡预付费表'],
+    ['assets/demo/08-industrial-led-panel.jpg', '08 工业LED面板'],
+    ['assets/demo/09-din-rail-meter.jpg', '09 DIN导轨表'],
+    ['assets/demo/10-din-energy-meter.jpg', '10 DIN电能表']
+  ];
+
+  var REVEAL_EMPTY = '<div class="pv-empty">完成一次探索后，点击「生成终局三图揭晓」，将同步展示 Ground Truth / Acquired View / Visual Evidence。</div>';
+
+  /* ---------------- 初始化组件 ---------------- */
+  var bar = new LP.BudgetBar('#pvBudgetHost', { totalBytes: 10240, usedBytes: 0 });
+
+  var stage = new LP.PixelCanvas('#pvStageHost', {
+    role: 'active',
+    aspect: 1,
+    targetBytes: 2200,      // 手动选区 RegionRequest.max_bytes（按 docs/INTERFACES.md 显式给出）
+    onBudget: function () { syncBudget(); },
+    onSelect: function (req) { handleManualSelect(req); }
+  });
+
+  var tradStage = new LP.PixelCanvas('#pvTradHost', { role: 'traditional', aspect: 1 });
+  var reveal = new LP.RevealTriptych('#pvRevealHost');
+  var revealHost = $('#pvRevealHost');
+
+  var waveListen = LP.VoiceWave.mount('#pvWaveListen', { state: 'listening', variant: 'hero' });
+  var waveThink = LP.VoiceWave.mount('#pvWaveThink', { state: 'thinking', variant: 'hero' });
+  var waveSpeak = LP.VoiceWave.mount('#pvWaveSpeak', { state: 'speaking', variant: 'hero' });
+  var waveMini = LP.VoiceWave.mount('#pvVoiceMini', { state: 'listening', variant: 'mini' });
+  var stageWave = LP.VoiceWave.mount('#pvStageVoiceWave', { state: 'idle', variant: 'mini' });
+  var heroWaves = [waveListen, waveThink, waveSpeak];
+
+  /* ---------------- 状态 ---------------- */
+  var currentScene = SCENES[0];
+  var currentImage = null;
+  var currentBudget = 10240;
+  var busy = false;
+  var demoToken = 0;
+
+  /* ---------------- 界面辅助 ---------------- */
+  function log(cls, tag, msg) {
+    var host = $('#pvLog');
+    if (!host) return;
+    var item = document.createElement('div');
+    item.className = 'lp-log__item';
+    var t = new Date();
+    var hh = String(t.getHours()).padStart(2, '0');
+    var mm = String(t.getMinutes()).padStart(2, '0');
+    var ss = String(t.getSeconds()).padStart(2, '0');
+    item.innerHTML = '<span class="lp-log__time">' + hh + ':' + mm + ':' + ss + '</span>' +
+      '<span class="lp-log__tag lp-log__tag--' + cls + '">' + escapeHtml(tag) + '</span>' +
+      '<span class="lp-log__msg">' + escapeHtml(msg) + '</span>';
+    host.insertBefore(item, host.firstChild);
+    while (host.children.length > 40) host.removeChild(host.lastChild);
+    var count = $('#pvLogCount');
+    if (count) count.textContent = host.children.length + ' 条';
+  }
+
+  function showPayload(obj) {
+    var el = $('#pvPayload');
+    if (el) el.innerHTML = highlightJson(JSON.stringify(obj, null, 2));
+  }
+
+  function showAnswer(conclusion, narration, sub) {
+    var host = $('#pvAnswerHost');
+    if (!host) return;
+    host.innerHTML = '<div class="pv-answer">' +
+      '<span class="pv-answer__label">FINAL ANSWER</span>' +
+      '<span class="pv-answer__text">' + escapeHtml(conclusion) + '</span>' +
+      '<span class="pv-answer__sub">' + escapeHtml(sub) + '</span>' +
+      '</div>';
+  }
+
+  function syncBudget() {
+    var st = stage.getState();
+    var segs = [];
+    var cum = 0;
+    if (st.thumbBytes) { cum += st.thumbBytes; segs.push({ bytes: st.thumbBytes, at: cum, label: '缩略图' }); }
+    st.slices.forEach(function (s, i) {
+      cum += s.bytes;
+      segs.push({ bytes: s.bytes, at: cum, label: '切片 #' + (i + 1) });
+    });
+    bar.update({ totalBytes: st.budget.total, usedBytes: st.budget.used, segments: segs });
+    var meta = $('#pvActiveMeta');
+    if (meta) {
+      meta.textContent = st.hasThumbnail
+        ? (st.slices.length + ' 片 · 已用 ' + fmtBytes(st.budget.used) + ' / ' + fmtBytes(st.budget.total))
+        : '等待 SessionInit';
+    }
+  }
+
+  var VOICE_LABELS = {
+    idle: 'IDLE · 等待提问',
+    listening: 'LISTENING · 聆听中',
+    thinking: 'THINKING · 思考探索中',
+    speaking: 'SPEAKING · 语音播报中',
+    waiting: 'WAITING · 等待回复',
+    interrupted: 'INTERRUPTED · 已打断'
+  };
+
+  function setStageVoice(state, text) {
+    var barEl = $('#pvStageVoice');
+    if (!barEl) return;
+    barEl.dataset.state = state;
+    $('#pvStageVoiceState').textContent = VOICE_LABELS[state] || state;
+    if (text != null) $('#pvStageVoiceText').textContent = text;
+    if (stageWave) stageWave.setState(state);
+  }
+
+  function renderScenes() {
+    var host = $('#pvScenes');
+    if (!host) return;
+    host.innerHTML = SCENES.map(function (s, i) {
+      return '<button class="pv-scene' + (s.id === currentScene.id ? ' is-active' : '') + '" data-scene="' + s.id + '" type="button">' +
+        '<span class="pv-scene__no">0' + (i + 1) + '</span>' +
+        '<img src="' + s.image + '" alt="' + escapeHtml(s.name) + '">' +
+        '<span class="pv-scene__body"><span class="pv-scene__name">' + escapeHtml(s.name) + '</span>' +
+        '<span class="pv-scene__q">“' + escapeHtml(s.question) + '”</span></span>' +
+      '</button>';
+    }).join('');
+    $$('.pv-scene', host).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (busy) return;
+        var sc = SCENES.filter(function (s) { return s.id === btn.dataset.scene; })[0];
+        if (sc) loadScene(sc, currentBudget);
+      });
+    });
+  }
+
+  function renderGallery() {
+    var host = $('#pvGallery');
+    if (!host) return;
+    host.innerHTML = GALLERY.map(function (g) {
+      return '<button class="pv-gallery__item" data-src="' + g[0] + '" data-name="' + escapeHtml(g[1]) + '" type="button" title="载入自由预览：' + escapeHtml(g[1]) + '">' +
+        '<img src="' + g[0] + '" alt="' + escapeHtml(g[1]) + '">' +
+        '<span>' + escapeHtml(g[1]) + '</span>' +
+      '</button>';
+    }).join('');
+    $$('.pv-gallery__item', host).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (busy) return;
+        loadScene(adhocScene(btn.dataset.src, btn.dataset.name), currentBudget);
+      });
+    });
+  }
+
+  function adhocScene(src, name) {
+    return {
+      id: 'adhoc-' + src,
+      name: name + ' · 自由预览',
+      image: src,
+      sceneType: 'free-preview',
+      question: '（素材库自由预览）请描述画面中仪表的主要信息。',
+      conclusion: '自由预览 · 未配置标准问答',
+      confidence: null,
+      narration: '本次为素材库自由预览，共消耗 {used} 视觉流量，剩余预算 {remaining}。',
+      evidenceLabel: '读数局部',
+      evidenceBbox: [0.32, 0.34, 0.64, 0.52],
+      recommendation: { bbox: [0.26, 0.28, 0.72, 0.6], estBytes: 1550, label: '显示区域' },
+      slices: [
+        { label: '仪表主体', bbox: [0.16, 0.12, 0.84, 0.9], baseBytes: 2700, meta: 64, reason: '缩略图定位主体' },
+        { label: '显示区域', bbox: [0.26, 0.28, 0.72, 0.6], baseBytes: 1500, meta: 48, reason: '锁定显示区' },
+        { label: '读数局部', bbox: [0.32, 0.34, 0.64, 0.52], baseBytes: 880, meta: 32, reason: '放大读数局部' }
+      ]
+    };
+  }
+
+  function buildNarration(scene, used, remaining) {
+    if (!scene.narration) return '本次探索共消耗 ' + fmtBytes(used) + ' 视觉流量，剩余预算 ' + fmtBytes(remaining) + '。';
+    return scene.narration.replace('{used}', fmtBytes(used)).replace('{remaining}', fmtBytes(remaining));
+  }
+
+  /* ---------------- 场景加载（Mock SessionInit / Group A 基线） ---------------- */
+  function loadScene(scene, budget) {
+    budget = budget || currentBudget;
+    demoToken++;
+    busy = false;
+    currentScene = scene;
+    currentBudget = budget;
+    renderScenes();
+    $('#pvAnswerHost').innerHTML = '';
+    revealHost.innerHTML = REVEAL_EMPTY;
+    stage.clearRecommendation();
+    stage.setSelectable($('#pvSelectToggle').checked);
+    setStageVoice('idle', '点击「一键演示探索」，或打开「手动框选」在右侧舞台拖拽选区');
+    showPayload({ note: '正在生成 Mock 会话：缩略图 / Group A 10KB 基线 / 切片编码…' });
+
+    return loadImage(scene.image).then(function (img) {
+      currentImage = img;
+      var thumbBudget = budget <= 1024 ? 560 : Math.min(1300, Math.round(budget * 0.12));
+      var thumb = makeThumbUnder(img, thumbBudget);
+      var trad = encodeWholeToBudget(img, Math.min(budget, 10240));
+      var thumbMeta = 12;
+      // —— SessionInit：严格按 docs/INTERFACES.md V0.1 的标准结构（snake_case，缩略图字节立即入账）——
+      var initPkt = {
+        type: 'SessionInit',
+        session_id: 'mock-' + scene.id,
+        scene_type: scene.sceneType || 'industrial-panel',
+        control_mode: 'autonomous',
+        budget_bytes: budget,
+        used_bytes: thumb.bytes + thumbMeta,
+        remaining_bytes: budget - thumb.bytes - thumbMeta,
+        aspect_ratio: Number((img.naturalWidth / img.naturalHeight).toFixed(4)),
+        thumbnail: { format: 'jpeg', data_base64: thumb.url, encoded_bytes: thumb.bytes, meta_bytes: thumbMeta },
+        traditional_baseline_10kb: { format: 'jpeg', data_base64: trad.url, encoded_bytes: trad.bytes },
+        // 可选扩展字段（非契约必需）：像素尺寸仅用于手动选区的 px 标注
+        image_width: img.naturalWidth,
+        image_height: img.naturalHeight
+      };
+
+      return tradStage.setTraditionalImage(trad.url, { bytes: trad.bytes, aspect: img.naturalWidth / img.naturalHeight }).then(function () {
+        $('#pvTradMeta').textContent = trad.fits === false
+          ? '整图最低压至 ' + fmtBytes(trad.bytes) + '（' + trad.width + '×' + trad.height + 'px）· 仍超预算'
+          : '整图压至 ' + fmtBytes(trad.bytes) + '（' + trad.width + '×' + trad.height + 'px）';
+        return stage.setSessionInit(initPkt);
+      }).then(function () {
+        syncBudget();
+        log('cyan', 'SessionInit', '会话就绪 · 预算 ' + budget.toLocaleString('en-US') + ' B · 缩略图 ' + fmtBytes(thumb.bytes) + ' 已计入 10KB 账本');
+        showPayload({
+          type: 'SessionInit',
+          data: Object.assign({}, initPkt, {
+            thumbnail: { format: 'jpeg', data_base64: '<dataURL jpeg ' + thumb.width + '×' + thumb.height + ' · ' + fmtBytes(thumb.bytes) + '>', encoded_bytes: thumb.bytes, meta_bytes: thumbMeta },
+            traditional_baseline_10kb: { format: 'jpeg', data_base64: '<dataURL jpeg ' + trad.width + '×' + trad.height + ' · ' + fmtBytes(trad.bytes) + '>', encoded_bytes: trad.bytes }
+          })
+        });
+        if ($('#pvRecToggle').checked && scene.recommendation) {
+          stage.showRecommendation({
+            bbox: scene.recommendation.bbox,
+            estBytes: scene.recommendation.estBytes,
+            label: scene.recommendation.label
+          });
+        }
+      });
+    }).catch(function (err) {
+      console.error(err);
+      log('red', 'ERROR', '素材加载失败：' + (err && err.message || err));
+    });
+  }
+
+  /* ---------------- 一键演示探索 ---------------- */
+  function runDemo() {
+    if (busy || !currentImage) return;
+    busy = true;
+    var token = ++demoToken;
+    var scene = currentScene;
+    var img = currentImage;
+    var total = currentBudget;
+    var runBtn = $('#pvRunBtn');
+    var resetBtn = $('#pvResetBtn');
+    runBtn.disabled = true;
+    resetBtn.disabled = true;
+
+    stage.reset();
+    stage.clearRecommendation();
+    $('#pvAnswerHost').innerHTML = '';
+    revealHost.innerHTML = REVEAL_EMPTY;
+
+    var chain = (function () {
+      setStageVoice('listening', '“' + scene.question + '”');
+      var vtPkt = {
+        type: 'VoiceTranscript',
+        session_id: 'mock-' + scene.id,
+        is_final: true,
+        text: scene.question,
+        raw_asr_text: scene.question,
+        confidence: 0.96,
+        hotword_corrected: true,
+        audio_duration_ms: 2180,
+        asr_latency_ms: 310,
+        user_edited: false,
+        pointer_hint: null
+      };
+      LP.contracts.audit('VoiceTranscript', vtPkt, { target: stage.root, label: 'demo' });
+      log('mint', 'VoiceTranscript', 'ASR 终态：“' + scene.question + '” · 置信度 0.96（本地语音流量独立记账）');
+      showPayload({ type: 'VoiceTranscript', data: vtPkt });
+      return wait(950);
+    })().then(function () {
+      if (token !== demoToken) return null;
+      setStageVoice('thinking', '正在定位目标区域…');
+      if ($('#pvRecToggle').checked && scene.recommendation) {
+        var rec = scene.recommendation;
+        stage.showRecommendation({ bbox: rec.bbox, estBytes: rec.estBytes, label: rec.label });
+        log('violet', 'RegionRequest', 'Copilot 推荐「' + rec.label + '」· 预计 ' + fmtBytes(rec.estBytes) + ' · 等待人类确认');
+        showPayload({
+          type: 'RegionRequest',
+          data: {
+            type: 'RegionRequest',
+            session_id: 'mock-' + scene.id,
+            round_index: 1,
+            requester: 'copilot',
+            bbox_norm: rec.bbox,
+            max_bytes: rec.estBytes,
+            quality_hint: null,
+            visual_mode: 'color',
+            reason: '推荐查看 ' + rec.label,
+            copilot_confirmed: false,
+            progress_tts_short: '正在定位推荐区域'
+          }
+        });
+        return wait(1050).then(function () {
+          if (token === demoToken) stage.clearRecommendation();
+        });
+      }
+      return null;
+    }).then(function () {
+      if (token !== demoToken) return null;
+      var st0 = stage.getState();
+      var used = st0.budget.used;
+      var baseSum = scene.slices.reduce(function (a, s) { return a + s.baseBytes; }, 0);
+      var metaSum = scene.slices.reduce(function (a, s) { return a + s.meta; }, 0);
+      var factor = clamp((total - used - metaSum - 180) / baseSum, 0.15, 1);
+      var rejected = false;
+      var seq = Promise.resolve();
+
+      scene.slices.forEach(function (sl, i) {
+        seq = seq.then(function () {
+          if (token !== demoToken || rejected) return null;
+          var remaining = total - used;
+          var target = Math.max(120, Math.round(sl.baseBytes * factor));
+          var enc = encodeSliceToBudget(img, sl.bbox, target);
+          var delta = enc.bytes + sl.meta;
+          if (delta > remaining) {
+            rejected = true;
+            log('red', 'HARD REJECT', '网关硬拒绝：剩余 ' + fmtBytes(remaining) + ' < 本次 ' + fmtBytes(delta) + '（#' + (i + 1) + ' ' + sl.label + '）');
+            showPayload({
+              type: 'BudgetReject',
+              data: { requestedBytes: delta, remainingBytes: remaining, reason: 'budget_exceeded', suggestion: '语音询问是否追加预算 / 诚实拒答' }
+            });
+            return null;
+          }
+          var pkt = {
+            type: 'RegionPacket',
+            session_id: 'mock-' + scene.id,
+            round_index: i + 1,
+            accepted: true,
+            reject_reason: null,
+            cache_hit: false,
+            bbox_norm: sl.bbox,
+            crop: { format: 'jpeg', visual_mode: 'color', data_base64: enc.url, encoded_bytes: enc.bytes, meta_bytes: sl.meta },
+            used_bytes: used + delta,
+            remaining_bytes: remaining - delta
+          };
+          used += delta;
+          log('amber', 'RegionPacket', '#' + (i + 1) + ' ' + sl.label + ' · ' + fmtBytes(enc.bytes) + ' + ' + sl.meta + 'B 元数据 · 已用 ' + fmtBytes(used) + ' · 剩 ' + fmtBytes(total - used));
+          showPayload({
+            type: 'RegionPacket',
+            data: Object.assign({}, pkt, {
+              crop: { format: 'jpeg', visual_mode: 'color', data_base64: '<dataURL jpeg ' + enc.width + '×' + enc.height + ' · ' + fmtBytes(enc.bytes) + '>', encoded_bytes: enc.bytes, meta_bytes: sl.meta }
+            })
+          });
+          setStageVoice('thinking', '正在读取：' + sl.label + '…');
+          return stage.applyRegionPacket(pkt).then(function () { return wait(260); });
+        });
+      });
+
+      return seq.then(function () {
+        if (token !== demoToken) return null;
+        var fin = stage.getState();
+        var finalUsed = fin.budget.used;
+        var remaining = Math.max(0, total - finalUsed);
+        var evBbox = scene.evidenceBbox || (fin.slices.length ? fin.slices[fin.slices.length - 1].bbox : null);
+
+        if (rejected || !fin.slices.length) {
+          var text = '剩余预算 ' + fmtBytes(remaining) + ' 不足以继续高清确认，系统拒绝猜测读数，请追加预算后重试。';
+          setStageVoice('speaking', text);
+          showAnswer('预算耗尽 · 诚实拒答', text, '不编造数值 · 可语音申请追加预算');
+          log('red', 'FinalReveal', '证据不足 → 诚实拒答（abstained = true）');
+          var frAb = {
+            type: 'FinalReveal',
+            session_id: 'mock-' + scene.id,
+            status: 'abstained',
+            answer_text: text,
+            evidence_bbox_norm: null,
+            confidence: null,
+            abstained: true,
+            speech_output: { spoken_script: text, audio_base64: null, ttfa_ms: 380 },
+            summary_metrics: { total_used_bytes: finalUsed, remaining_bytes: remaining, request_count: fin.slices.length, total_latency_ms: 2600 },
+            ground_truth_image_base64: null
+          };
+          LP.contracts.audit('FinalReveal', frAb, { target: stage.root, budgetBytes: total, label: 'demo-abstained' });
+          showPayload({ type: 'FinalReveal', data: frAb });
+          return null;
+        }
+
+        var narration = buildNarration(scene, finalUsed, remaining);
+        setStageVoice('speaking', '“' + narration + '”');
+        showAnswer(scene.conclusion, narration, '置信度 ' + (scene.confidence != null ? scene.confidence.toFixed(2) : '—') + ' · 已用 ' + fmtBytes(finalUsed) + ' / ' + fmtBytes(total) + ' · 剩余 ' + fmtBytes(remaining));
+        log('mint', 'FinalReveal', '结论「' + scene.conclusion + '」· 置信度 ' + scene.confidence + ' · 消耗 ' + fmtBytes(finalUsed));
+        var frPkt = {
+          type: 'FinalReveal',
+          session_id: 'mock-' + scene.id,
+          status: 'answered',
+          answer_text: scene.conclusion,
+          evidence_bbox_norm: evBbox,
+          confidence: scene.confidence,
+          abstained: false,
+          speech_output: { spoken_script: narration, audio_base64: null, ttfa_ms: 420 },
+          summary_metrics: { total_used_bytes: finalUsed, remaining_bytes: remaining, request_count: fin.slices.length, total_latency_ms: 4120 },
+          ground_truth_image_base64: '<原图仅在终局由三号位下发>'
+        };
+        LP.contracts.audit('FinalReveal', frPkt, { target: stage.root, budgetBytes: total, label: 'demo' });
+        showPayload({ type: 'FinalReveal', data: frPkt });
+        return renderReveal();
+      });
+    }).catch(function (err) {
+      console.error(err);
+      log('red', 'ERROR', String(err && err.message || err));
+    }).then(function () {
+      if (token === demoToken) {
+        busy = false;
+        runBtn.disabled = false;
+        resetBtn.disabled = false;
+      }
+    });
+
+    return chain;
+  }
+
+  /* ---------------- 终局三图揭晓 ---------------- */
+  function cropFromImage(img, bbox, width) {
+    var iw = img.naturalWidth, ih = img.naturalHeight;
+    var cropAspect = ((bbox[2] - bbox[0]) * iw) / Math.max(1, (bbox[3] - bbox[1]) * ih);
+    var w = width || 960;
+    var h = Math.max(1, Math.round(w / cropAspect));
+    var c = makeCanvas(w, h);
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      img,
+      Math.round(bbox[0] * iw), Math.round(bbox[1] * ih),
+      Math.round((bbox[2] - bbox[0]) * iw), Math.round((bbox[3] - bbox[1]) * ih),
+      0, 0, w, h
+    );
+    return c.toDataURL('image/jpeg', 0.92);
+  }
+
+  function renderReveal() {
+    if (!currentImage) return Promise.resolve();
+    var st = stage.getState();
+    if (!st.slices.length) {
+      log('red', 'Reveal', '尚无可展示的切片，请先运行一次探索');
+      return Promise.resolve();
+    }
+    var scene = currentScene;
+    var acquired = stage.renderAcquired({ width: 1280 });
+    var evBbox = scene.evidenceBbox || st.slices[st.slices.length - 1].bbox;
+    var used = st.budget.used;
+    var total = st.budget.total;
+    // 证据裁剪直接取自原图（FinalReveal 阶段三号位下发原图）；舞台保持「渐进拼图 + 证据高亮」，
+    // 如需在舞台揭晓原图，由「在原舞台揭晓原图」按钮调用 stage.revealGroundTruth()。
+    var evidence = cropFromImage(currentImage, evBbox, 960);
+
+    stage.showEvidence(evBbox, scene.evidenceLabel || '关键证据', { confidence: scene.confidence });
+    // —— FinalReveal：标准字段（docs/INTERFACES.md）+ 五号位三图揭晓扩展字段 ——
+    var frPkt = {
+      type: 'FinalReveal',
+      session_id: st.session ? st.session.sessionId : '',
+      status: 'answered',
+      answer_text: scene.conclusion,
+      evidence_bbox_norm: evBbox,
+      confidence: scene.confidence,
+      abstained: false,
+      speech_output: {
+        spoken_script: scene.narration ? buildNarration(scene, used, Math.max(0, total - used)) : '',
+        audio_base64: null,
+        ttfa_ms: 420
+      },
+      summary_metrics: {
+        total_used_bytes: used,
+        remaining_bytes: Math.max(0, total - used),
+        request_count: st.slices.length,
+        total_latency_ms: 4120
+      },
+      ground_truth_image_base64: currentImage.src,
+      // 扩展字段（非契约必需）：三图揭晓素材与预算档位
+      acquiredView: acquired,
+      evidenceSrc: evidence,
+      evidenceLabel: scene.evidenceLabel || '关键证据',
+      budgetBytes: total,
+      originalBytes: 0
+    };
+    return reveal.render(frPkt).then(function () {
+      log('mint', 'Reveal', '三图终局揭晓已渲染：Ground Truth / Acquired View / Visual Evidence');
+    });
+  }
+
+  /* ---------------- 手动框选（Manual / 接管） ---------------- */
+  function handleManualSelect(req) {
+    if (busy || !currentImage) return;
+    var img = currentImage;
+    var st = stage.getState();
+    var total = st.budget.total;
+    var used = st.budget.used;
+    var remaining = total - used;
+    var selBbox = req.bbox_norm || req.bbox;
+    var selRound = req.round_index != null ? req.round_index : (req.round || 1);
+    log('cyan', 'RegionRequest', '手动选区 [' + selBbox.map(function (v) { return v.toFixed(3); }).join(', ') + '] · 第 ' + selRound + ' 轮 · 等待网关');
+    showPayload({ type: 'RegionRequest', data: req });
+
+    var meta = 48;
+    var target = clamp(remaining - meta - 8, 120, 2200);
+    var enc = encodeSliceToBudget(img, selBbox, target);
+
+    busy = true;
+    wait(420).then(function () {
+      if (enc.bytes + meta > remaining) {
+        log('red', 'HARD REJECT', '网关硬拒绝：剩余 ' + fmtBytes(remaining) + ' < 本次 ' + fmtBytes(enc.bytes + meta));
+        showPayload({ type: 'BudgetReject', data: { requestedBytes: enc.bytes + meta, remainingBytes: remaining, reason: 'budget_exceeded' } });
+        stage.clearPending();
+        return null;
+      }
+      var pkt = {
+        type: 'RegionPacket',
+        session_id: st.session ? st.session.sessionId : '',
+        round_index: selRound,
+        accepted: true,
+        reject_reason: null,
+        cache_hit: false,
+        bbox_norm: selBbox,
+        crop: { format: 'jpeg', visual_mode: 'color', data_base64: enc.url, encoded_bytes: enc.bytes, meta_bytes: meta },
+        used_bytes: used + enc.bytes + meta,
+        remaining_bytes: remaining - enc.bytes - meta
+      };
+      log('amber', 'RegionPacket', '手动选区回传 ' + fmtBytes(enc.bytes) + ' + ' + meta + 'B 元数据 · 已用 ' + fmtBytes(pkt.used_bytes) + ' · 剩 ' + fmtBytes(pkt.remaining_bytes));
+      showPayload({
+        type: 'RegionPacket',
+        data: Object.assign({}, pkt, {
+          crop: { format: 'jpeg', visual_mode: 'color', data_base64: '<dataURL jpeg ' + enc.width + '×' + enc.height + ' · ' + fmtBytes(enc.bytes) + '>', encoded_bytes: enc.bytes, meta_bytes: meta }
+        })
+      });
+      return stage.applyRegionPacket(pkt).then(function () { stage.clearPending(); });
+    }).catch(function (err) {
+      console.error(err);
+      log('red', 'ERROR', String(err && err.message || err));
+    }).then(function () { busy = false; });
+  }
+
+  /* ---------------- 舞台工具栏交互 ---------------- */
+  $('#pvRunBtn').addEventListener('click', runDemo);
+
+  $('#pvResetBtn').addEventListener('click', function () {
+    if (busy) return;
+    demoToken++;
+    stage.reset();
+    stage.clearRecommendation();
+    $('#pvAnswerHost').innerHTML = '';
+    revealHost.innerHTML = REVEAL_EMPTY;
+    setStageVoice('idle', '已重置舞台（会话缩略图与预算档位保留）');
+    log('cyan', 'Reset', '舞台已重置：清空切片 / 证据 / 推荐框，预算回到缩略图已用状态');
+    if ($('#pvRecToggle').checked && currentScene.recommendation) {
+      stage.showRecommendation(currentScene.recommendation);
+    }
+  });
+
+  $('#pvRecToggle').addEventListener('change', function (e) {
+    if (e.target.checked && currentScene.recommendation && !busy) {
+      var r = currentScene.recommendation;
+      stage.showRecommendation({ bbox: r.bbox, estBytes: r.estBytes, label: r.label });
+      log('violet', 'Recommendation', '显示 Copilot 推荐框「' + r.label + '」· 预计 ' + fmtBytes(r.estBytes));
+    } else {
+      stage.clearRecommendation();
+    }
+  });
+
+  $('#pvSelectToggle').addEventListener('change', function (e) {
+    stage.setSelectable(e.target.checked);
+    if (e.target.checked) {
+      log('cyan', 'Mode', '手动框选已开启：在右侧 LastPixel 舞台拖拽选区 → 组件产出 RegionRequest');
+      showPayload({
+        hint: '手动框选模式',
+        try: '在右侧 LastPixel 舞台按住拖拽任意区域，松开后查看 RegionRequest 载荷与回传效果',
+        minSize: '≥ 2% × 2%（归一化）',
+        shortcut: 'Esc 取消当前选区'
+      });
+    } else {
+      stage.clearPending();
+      log('cyan', 'Mode', '手动框选已关闭');
+    }
+  });
+
+  $$('#pvBudgetChips .lp-chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      if (busy) return;
+      var b = Number(chip.dataset.budget);
+      if (b === currentBudget) return;
+      $$('#pvBudgetChips .lp-chip').forEach(function (c) { c.classList.toggle('is-active', c === chip); });
+      log('cyan', 'BudgetTier', '切换预算档位 → ' + fmtBytes(b) + '（' + b.toLocaleString('en-US') + ' B），重新生成 Mock 缩略图与 Group A 基线');
+      loadScene(currentScene, b);
+    });
+  });
+
+  /* ---------------- 终局按钮 ---------------- */
+  $('#pvRevealBtn').addEventListener('click', function () {
+    var btn = $('#pvRevealBtn');
+    btn.disabled = true;
+    renderReveal().catch(function (err) {
+      console.error(err);
+      log('red', 'ERROR', String(err && err.message || err));
+    }).then(function () { btn.disabled = false; });
+  });
+
+  $('#pvRevealResetBtn').addEventListener('click', function () {
+    revealHost.innerHTML = REVEAL_EMPTY;
+    stage.clearEvidence();
+    log('cyan', 'Reveal', '已清空三图揭晓与证据高亮框');
+  });
+
+  // 在原舞台揭晓 Ground Truth：演示 FinalReveal 阶段原图淡入（重置舞台可回到渐进拼图）
+  $('#pvStageTruthBtn').addEventListener('click', function () {
+    if (!currentImage) return;
+    var st = stage.getState();
+    if (!st.slices.length) {
+      log('red', 'Reveal', '舞台尚无切片，请先运行一次探索');
+      return;
+    }
+    var scene = currentScene;
+    var evBbox = scene.evidenceBbox || st.slices[st.slices.length - 1].bbox;
+    stage.revealGroundTruth(currentImage.src).then(function () {
+      stage.showEvidence(evBbox, scene.evidenceLabel || '关键证据', { confidence: scene.confidence });
+      log('mint', 'Reveal', '舞台揭晓 Ground Truth：原图仅在终局淡入，点击「重置」可回到渐进拼图');
+    }).catch(function (err) {
+      log('red', 'ERROR', String(err && err.message || err));
+    });
+  });
+
+  /* ---------------- 语音声波区 ---------------- */
+  var VOICE_DEMO = {
+    idle: { label: 'IDLE · 空闲', text: '等待唤醒…' },
+    listening: { label: 'LISTENING · 聆听中', text: '“这块电表的当前读数是多少？”' },
+    thinking: { label: 'THINKING · 思考探索中', text: '正在定位目标区域，规划 ROI 与清晰度…' },
+    speaking: { label: 'SPEAKING · 语音播报中', text: '“电表当前读数为 0528 千瓦时，本次探索消耗 6.5KB 视觉流量。”' },
+    waiting: { label: 'WAITING · 等待语音回复', text: '“检测到两个候选读数，请确认是 0528 还是 0588？”' },
+    interrupted: { label: 'INTERRUPTED · 已打断', text: '（Barge-in：用户再次按下麦克风，TTS 立即停止）' }
+  };
+
+  function setVoiceDemo(state) {
+    var barEl = $('#pvVoiceDemo');
+    barEl.dataset.state = state;
+    $('#pvVoiceStateLabel').textContent = VOICE_DEMO[state].label;
+    $('#pvVoiceText').textContent = VOICE_DEMO[state].text;
+    waveMini.setState(state);
+    $$('#pvVoiceStates .lp-chip').forEach(function (c) { c.classList.toggle('is-active', c.dataset.state === state); });
+  }
+
+  $$('#pvVoiceStates .lp-chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      if (chip.dataset.state === 'interrupted') return;
+      setVoiceDemo(chip.dataset.state);
+    });
+  });
+
+  var levelInput = $('#pvLevel');
+  function applyLevel(v) {
+    $('#pvLevelVal').textContent = v.toFixed(2);
+    heroWaves.forEach(function (w) { w.setLevel(v); });
+    waveMini.setLevel(v);
+  }
+  levelInput.addEventListener('input', function () {
+    var v = Number(levelInput.value) / 100;
+    levelInput.style.setProperty('--pct', levelInput.value + '%');
+    applyLevel(v);
+  });
+  levelInput.style.setProperty('--pct', levelInput.value + '%');
+  applyLevel(Number(levelInput.value) / 100);
+
+  $('#pvPulseBtn').addEventListener('click', function () {
+    heroWaves.forEach(function (w) { w.pulse(); });
+    waveMini.pulse();
+    $('#pvVoiceDemo').dataset.state = 'interrupted';
+    $('#pvVoiceStateLabel').textContent = VOICE_DEMO.interrupted.label;
+    $('#pvVoiceText').textContent = VOICE_DEMO.interrupted.text;
+    $$('#pvVoiceStates .lp-chip').forEach(function (c) { c.classList.remove('is-active'); });
+    log('red', 'Barge-in', '用户再次按下麦克风：TTS 立即停止，声波红色脉冲后回落 idle');
+    setTimeout(function () {
+      if ($('#pvVoiceDemo').dataset.state === 'interrupted') setVoiceDemo('idle');
+    }, 760);
+  });
+
+  $('#pvReplayBtn').addEventListener('click', function () {
+    log('cyan', 'Voice', '重播：由一号位 voice-controller 重新播放 TTS 音频流（本组件不发声）');
+    setVoiceDemo('speaking');
+    waveMini.pulse && waveMini.setState('speaking');
+  });
+
+  /* ---------------- 实验图表 ---------------- */
+  var chartInstances = {};
+  [['accuracyBudget', '#pvChart1'], ['costTime', '#pvChart2'], ['intervention', '#pvChart3'], ['senderEdge', '#pvChart4'], ['voiceLatency', '#pvChart5']]
+    .forEach(function (pair) {
+      try {
+        chartInstances[pair[0]] = Charts.mount(pair[1], pair[0]);
+      } catch (err) {
+        console.error('chart mount failed', pair[0], err);
+      }
+    });
+  // 接口位示例：真实评测 JSON 就绪后执行
+  // var real = LastPixelCharts.fromBenchmark(benchmarkJson);
+  // Object.keys(real).forEach(function (k) { if (chartInstances[k]) chartInstances[k].update(real[k]); });
+
+  /* ---------------- 顶栏高亮 ---------------- */
+  var navLinks = $$('.lp-nav__link');
+  var sections = $$('main section[id]');
+  if ('IntersectionObserver' in window && sections.length) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        navLinks.forEach(function (l) {
+          l.classList.toggle('is-active', l.getAttribute('href') === '#' + en.target.id);
+        });
+      });
+    }, { rootMargin: '-38% 0px -55% 0px' });
+    sections.forEach(function (s) { io.observe(s); });
+  }
+
+  /* ---------------- 启动 ---------------- */
+  renderGallery();
+  loadScene(SCENES[0], 10240);
+})();
+</script>
+</body>
+</html>
