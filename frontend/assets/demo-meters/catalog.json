@@ -1,0 +1,18 @@
+{
+  "description": "电表模拟图像（AI 生成）——仅供 LastPixel 前端画布视觉演示，五号位专属素材，不属于二号位评测数据集（datasets/images/），不得作为 RQ1–RQ6 真实实验数据引用。",
+  "source": "用户于 2026-12-26 提供（微信文件，原图右下角带“元宝 AI生成”水印；前端以 16:9 cover 裁切显示时水印区被裁掉）",
+  "image_size": "768x768",
+  "default_demo_index": 1,
+  "images": [
+    { "file": "meter-01-mechanical-counter.jpg", "title": "机械字轮电能表", "reading": "24367", "reading_legible": true, "recommended": "备选演示：字轮读数清晰", "original_file": "02eb22866f8d25c08b30eb8217f1d6fc.jpg" },
+    { "file": "meter-02-digital-kwh.jpg", "title": "数字电能表（导轨式）", "reading": "0528 kWh", "reading_legible": true, "recommended": "默认演示图：显示屏大、读数清晰，playDemo() 区域坐标按此图调校", "original_file": "d5ad66b466fddf73cf81d50440c28d11.jpg" },
+    { "file": "meter-03-gray-multifunction.jpg", "title": "灰色多功能电能表", "reading": "0008.8 / 23.8 / 183.8（显示内容为 AI 生成伪文字）", "reading_legible": false, "recommended": "仅作场景氛围素材，不用于精确读数演示", "original_file": "81b1b1756b18e3c5a85f7a622283fd77.jpg" },
+    { "file": "meter-04-vintage-round.jpg", "title": "复古圆形电表", "reading": "字轮 859 附近（铭牌为 AI 生成乱码）", "reading_legible": false, "recommended": "仅作场景氛围素材", "original_file": "b1ce74b02b7d5b0eeb73f51edaea948f.jpg" },
+    { "file": "meter-05-smart-lcd-cabinet.jpg", "title": "智能电量监测屏（柜内）", "reading": "电压/电流多行显示（数值为 AI 生成，不可信）", "reading_legible": false, "recommended": "仅作场景氛围素材", "original_file": "8a32080e0e203b05638eb4ccb33157c2.jpg" },
+    { "file": "meter-06-outdoor-meter-box.jpg", "title": "户外三表电表箱", "reading": "三只表显示屏过小，读数不可辨", "reading_legible": false, "recommended": "适合演示“大场景内多目标定位”的缩略图阶段", "original_file": "02adf90ab2244a7a0268b0bfa4dd66d1.jpg" },
+    { "file": "meter-07-ic-card-meter.jpg", "title": "IC 卡智能电表", "reading": "剩余金额 218 元 / 电量 19.28 元", "reading_legible": true, "recommended": "备选演示：中文标签与数字均清晰", "original_file": "342fd4397dcfa0ae4f30c53b9a0080de.jpg" },
+    { "file": "meter-08-red-led-panel.jpg", "title": "红色 LED 多功能面板表", "reading": "88.88 式测试图案（非真实读数）", "reading_legible": false, "recommended": "仅作场景氛围素材，避免误读为量测结果", "original_file": "b3b73dbd9ea2d9da91c38b3363078727.jpg" },
+    { "file": "meter-09-din-rail-meter.jpg", "title": "DIN 导轨电表", "reading": "8.8（标签文字为 AI 生成乱码）", "reading_legible": false, "recommended": "仅作场景氛围素材", "original_file": "e95ff60502fd027a00629d2e5a375e44.jpg" },
+    { "file": "meter-10-white-din-meter.jpg", "title": "白色导轨电能表", "reading": "388 / 188（单位“℃”为 AI 生成错误，不可信）", "reading_legible": false, "recommended": "仅作场景氛围素材", "original_file": "647b31f6c0b252e2ad3521c676e528b9.jpg" }
+  ]
+}

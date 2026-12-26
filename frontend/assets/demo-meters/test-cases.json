@@ -1,0 +1,114 @@
+{
+  "description": "五号位视觉验收测试用例（基于用户提供的 10 张电表模拟图像）。仅用于前端画布视觉回归：验证图片加载、模糊缩略图、局部锐化与证据区裁切通路；不是 RQ1–RQ6 算法评测真值。正式评测集（20图/60题）由二号位维护于 datasets/，不在此目录。",
+  "owner": "五号位（frontend/assets/demo-meters/ 与 frontend/pixel-canvas.js）",
+  "generated": "2026-12-26",
+  "notes": [
+    "图片为 AI 生成模拟图（768x768，右下角带水印；页面 16:9 cover 裁切时水印区被裁掉）。",
+    "evidence_bbox_norm 为 640x360 显示坐标下的人工近似标注（方图 cover 到 16:9 后反推，左边距保留两位小数已在画布验证：meter-02 实测对位，见 PixelCanvas.runTestCase）。",
+    "category=reading 才有可核验读数；localization 只验定位区域；abstain 表示画面文字为 AI 伪文字/测试图案，正确行为是诚实拒答而非编造读数。",
+    "运行方式：浏览器控制台 PixelCanvas.runTestCase(0..9) 单条运行，或 PixelCanvas.runAllTestCases() 全量运行并返回核验结果数组。"
+  ],
+  "cases": [
+    {
+      "case_id": "pos5-meter-01",
+      "file": "meter-01-mechanical-counter.jpg",
+      "title": "机械字轮电能表",
+      "category": "reading",
+      "question": "机械字轮电能表的读数是多少？",
+      "expected_answer": "24367",
+      "evidence_bbox_norm": [0.36, 0.29, 0.68, 0.50],
+      "source_file": "02eb22866f8d25c08b30eb8217f1d6fc.jpg"
+    },
+    {
+      "case_id": "pos5-meter-02",
+      "file": "meter-02-digital-kwh.jpg",
+      "title": "数字电能表",
+      "category": "reading",
+      "question": "这块电表的用电量是多少？",
+      "expected_answer": "0528 kWh",
+      "evidence_bbox_norm": [0.19, 0.28, 0.57, 0.68],
+      "source_file": "d5ad66b466fddf73cf81d50440c28d11.jpg",
+      "note": "默认演示图，playDemo() 三轮探索区域按此图调校，证据区已截图验证对位。"
+    },
+    {
+      "case_id": "pos5-meter-03",
+      "file": "meter-03-gray-multifunction.jpg",
+      "title": "灰色多功能电能表",
+      "category": "abstain",
+      "question": "显示屏上方的电容号是多少？",
+      "expected_answer": "无法可靠确认（AI 生成伪文字，应诚实拒答）",
+      "evidence_bbox_norm": [0.29, 0.06, 0.66, 0.46],
+      "source_file": "81b1b1756b18e3c5a85f7a622283fd77.jpg"
+    },
+    {
+      "case_id": "pos5-meter-04",
+      "file": "meter-04-vintage-round.jpg",
+      "title": "复古圆形电表",
+      "category": "localization",
+      "question": "圆形电表的表盘在哪里？",
+      "expected_answer": "画面中部偏左的圆形表盘区域",
+      "evidence_bbox_norm": [0.32, 0.13, 0.75, 0.92],
+      "source_file": "b1ce74b02b7d5b0eeb73f51edaea948f.jpg"
+    },
+    {
+      "case_id": "pos5-meter-05",
+      "file": "meter-05-smart-lcd-cabinet.jpg",
+      "title": "智能电量监测屏",
+      "category": "localization",
+      "question": "柜内智能监测屏在哪里？",
+      "expected_answer": "画面中部白色柜机上的显示屏区域",
+      "evidence_bbox_norm": [0.30, 0.23, 0.62, 0.68],
+      "source_file": "8a32080e0e203b05638eb4ccb33157c2.jpg"
+    },
+    {
+      "case_id": "pos5-meter-06",
+      "file": "meter-06-outdoor-meter-box.jpg",
+      "title": "户外三表电表箱",
+      "category": "localization",
+      "question": "电表箱中间那只电表在哪里？",
+      "expected_answer": "电表箱内三只表中的中间一只",
+      "evidence_bbox_norm": [0.44, 0.18, 0.58, 0.61],
+      "source_file": "02adf90ab2244a7a0268b0bfa4dd66d1.jpg"
+    },
+    {
+      "case_id": "pos5-meter-07",
+      "file": "meter-07-ic-card-meter.jpg",
+      "title": "IC 卡智能电表",
+      "category": "reading",
+      "question": "IC 卡电表的剩余金额是多少元？",
+      "expected_answer": "剩余金额 218 元（电量 19.28 同屏）",
+      "evidence_bbox_norm": [0.33, 0.07, 0.68, 0.40],
+      "source_file": "342fd4397dcfa0ae4f30c53b9a0080de.jpg"
+    },
+    {
+      "case_id": "pos5-meter-08",
+      "file": "meter-08-red-led-panel.jpg",
+      "title": "红色 LED 面板表",
+      "category": "abstain",
+      "question": "面板表显示的电流是多少？",
+      "expected_answer": "无法可靠确认（88.88 为测试图案，非真实读数）",
+      "evidence_bbox_norm": [0.26, 0.13, 0.66, 0.64],
+      "source_file": "b3b73dbd9ea2d9da91c38b3363078727.jpg"
+    },
+    {
+      "case_id": "pos5-meter-09",
+      "file": "meter-09-din-rail-meter.jpg",
+      "title": "DIN 导轨电表",
+      "category": "localization",
+      "question": "导轨电表的显示屏在哪里？",
+      "expected_answer": "画面中部导轨表黑框中的显示屏区域",
+      "evidence_bbox_norm": [0.31, 0.43, 0.55, 0.66],
+      "source_file": "e95ff60502fd027a00629d2e5a375e44.jpg"
+    },
+    {
+      "case_id": "pos5-meter-10",
+      "file": "meter-10-white-din-meter.jpg",
+      "title": "白色导轨电能表",
+      "category": "abstain",
+      "question": "白色电能表显示的温度是多少？",
+      "expected_answer": "无法可靠确认（“℃”单位为 AI 生成错误，应诚实拒答）",
+      "evidence_bbox_norm": [0.21, 0.27, 0.49, 0.66],
+      "source_file": "647b31f6c0b252e2ad3521c676e528b9.jpg"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LastPixel 像素光圈标志">
+  <title>LastPixel —— What Deserves to Be Seen?</title>
+  <defs>
+    <linearGradient id="lp-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#131b31"/>
+  <rect x="10" y="10" width="44" height="44" rx="10" fill="none" stroke="url(#lp-grad)" stroke-width="2.5"/>
+  <!-- 中心“最后像素”高亮块 -->
+  <rect x="27" y="27" width="10" height="10" rx="2" fill="#10b981"/>
+  <!-- 周围被主动舍弃的模糊像素 -->
+  <g fill="#475569">
+    <rect x="16" y="16" width="7" height="7" rx="1.5"/>
+    <rect x="41" y="16" width="7" height="7" rx="1.5"/>
+    <rect x="16" y="41" width="7" height="7" rx="1.5"/>
+    <rect x="41" y="41" width="7" height="7" rx="1.5"/>
+  </g>
+  <g fill="#94a3b8">
+    <rect x="28" y="15" width="8" height="5" rx="1"/>
+    <rect x="28" y="44" width="8" height="5" rx="1"/>
+    <rect x="15" y="28" width="5" height="8" rx="1"/>
+    <rect x="44" y="28" width="5" height="8" rx="1"/>
+  </g>
+</svg>
